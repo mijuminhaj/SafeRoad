@@ -1,0 +1,131 @@
+
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  background: rgba(7, 20, 38, 0.88);
+  border-bottom: 1px solid rgba(0, 213, 192, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.navbar-container {
+  width: min(1200px, 90%);
+  min-height: 78px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+}
+
+.navbar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent-teal);
+  font-family: 'Sora', sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.navbar-logo span {
+  color: var(--text-primary);
+}
+
+.navbar-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.navbar-links a,
+.navbar-login {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.3s ease;
+}
+
+.navbar-links a:hover,
+.navbar-login:hover {
+  color: var(--accent-teal);
+}
+
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.navbar-button {
+  padding: 11px 21px;
+  font-size: 13px;
+}
+
+.menu-toggle,
+.mobile-login,
+.mobile-start {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .navbar-links {
+    gap: 16px;
+  }
+
+  .navbar-container {
+    width: 94%;
+  }
+}
+
+@media (max-width: 700px) {
+  .navbar-container {
+    min-height: 70px;
+  }
+
+  .navbar-actions {
+    display: none;
+  }
+
+  .menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--accent-teal);
+  }
+
+  .navbar-links {
+    display: none;
+    position: absolute;
+    top: 70px;
+    left: 0;
+    width: 100%;
+    padding: 25px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+    background: #102B49;
+    border-bottom: 1px solid rgba(0, 213, 192, 0.2);
+  }
+
+  .navbar-links.active {
+    display: flex;
+  }
+
+  .mobile-login,
+  .mobile-start {
+    display: block;
+  }
+
+  .mobile-start {
+    padding: 12px;
+    text-align: center;
+    color: #071426 !important;
+    background: linear-gradient(100deg, #00D5C0, #8B7CFF);
+    border-radius: 25px;
+  }
+}

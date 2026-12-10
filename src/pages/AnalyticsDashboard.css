@@ -1,0 +1,258 @@
+
+.analytics-page {
+  min-height: 100vh;
+  background: #071426;
+  color: #EAF4FF;
+}
+
+/* Header */
+.analytics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 6%;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0B2038;
+}
+
+.analytics-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #EAF4FF;
+  font-size: 24px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.analytics-logo svg {
+  color: #00D5C0;
+}
+
+.analytics-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid rgba(0, 213, 192, 0.2);
+  border-radius: 9px;
+  color: #00D5C0;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+/* Main */
+.analytics-container {
+  width: min(1200px, 90%);
+  margin: 0 auto;
+  padding: 45px 0;
+}
+
+.analytics-heading {
+  margin-bottom: 38px;
+}
+
+.analytics-heading > span {
+  color: #00D5C0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.analytics-heading h1 {
+  margin: 12px 0;
+  font-size: 32px;
+}
+
+.analytics-heading p {
+  color: #A9BCD2;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Sections */
+.analytics-section {
+  margin-bottom: 38px;
+}
+
+.analytics-section > h2 {
+  margin-bottom: 20px;
+  font-size: 20px;
+}
+
+/* Summary cards */
+.analytics-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.analytics-stat-card {
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: #102B49;
+}
+
+.analytics-stat-card svg {
+  margin-bottom: 17px;
+  color: #00D5C0;
+}
+
+.analytics-stat-card h3 {
+  margin-bottom: 7px;
+  font-size: 30px;
+}
+
+.analytics-stat-card p {
+  color: #A9BCD2;
+  font-size: 13px;
+}
+
+/* Status cards */
+.analytics-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.analytics-status-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 23px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: #102B49;
+}
+
+.analytics-status-card svg {
+  color: #00D5C0;
+}
+
+.analytics-status-card h3 {
+  margin-bottom: 5px;
+  font-size: 24px;
+}
+
+.analytics-status-card p {
+  color: #A9BCD2;
+  font-size: 12px;
+}
+
+/* Distribution */
+.analytics-distribution {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  padding: 27px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: #102B49;
+}
+
+.distribution-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.distribution-heading {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.distribution-heading strong {
+  color: #00D5C0;
+}
+
+.distribution-track {
+  width: 100%;
+  height: 11px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #071426;
+}
+
+.distribution-fill {
+  height: 100%;
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.accident-fill {
+  background: #00D5C0;
+}
+
+.hazard-fill {
+  background: #8B7CFF;
+}
+
+/* Information */
+.analytics-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 22px;
+  border: 1px solid rgba(0, 213, 192, 0.2);
+  border-radius: 13px;
+  background: rgba(0, 213, 192, 0.06);
+}
+
+.analytics-info > svg {
+  flex-shrink: 0;
+  color: #00D5C0;
+}
+
+.analytics-info h3 {
+  margin-bottom: 9px;
+  font-size: 15px;
+}
+
+.analytics-info p {
+  color: #A9BCD2;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* Responsive */
+@media (max-width: 950px) {
+  .analytics-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .analytics-header {
+    padding: 18px 5%;
+  }
+
+  .analytics-container {
+    width: 90%;
+    padding: 30px 0;
+  }
+
+  .analytics-heading h1 {
+    font-size: 26px;
+  }
+
+  .analytics-status-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 450px) {
+  .analytics-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-logo {
+    font-size: 20px;
+  }
+
+  .analytics-back {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+}

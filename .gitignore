@@ -1,0 +1,68 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local environment files
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.envrc.*
+
+# AWS credentials
+.aws/
+credentials
+aws-credentials
+aws-credentials.*
+aws_credentials
+aws_credentials.*
+credentials.csv
+*accessKeys.csv
+rootkey.csv
+
+# Private keys and key stores
+*.pem
+*.key
+*.ppk
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+.temp/
+*.tmp
+*.temp
+*.bak
+*~
+Thumbs.db
