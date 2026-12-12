@@ -184,3 +184,55 @@
     font-size: 25px;
   }
 }
+
+.auth-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.auth-error,
+.auth-message {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.auth-error {
+  color: #ffb4ab;
+}
+
+.auth-message {
+  color: var(--teal);
+}
+
+.auth-button:disabled,
+.auth-link:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-link {
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
+.back-home.auth-link {
+  margin-inline: auto;
+}
+
+.auth-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}

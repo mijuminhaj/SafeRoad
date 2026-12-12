@@ -14,9 +14,15 @@ import {
   User
 } from 'lucide-react';
 
+import { useAuth } from '../auth/useAuth';
+import { useAuthAction } from '../auth/useAuthAction';
 import './Dashboard.css';
 
 function Dashboard() {
+  const { user, logout } = useAuth();
+  const { busy, error, run } = useAuthAction();
+  const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
+
   return (
     <div className="dashboard-page">
 
@@ -59,11 +65,20 @@ function Dashboard() {
           </div>
 
           <div className="dashboard-user">
-            <Bell size={22} />
-            <div className="user-avatar">U</div>
-            <span>My Account</span>
+            <Link to="/profile" className="dashboard-identity">
+              <div className="user-avatar" aria-hidden="true">{initial}</div>
+              <div>
+                <strong>{user.name || 'My Account'}</strong>
+                <p>{user.email}</p>
+              </div>
+            </Link>
+            <button className="dashboard-logout" type="button" disabled={busy}
+              onClick={() => void run(() => logout())}>
+              {busy ? 'Signing out…' : 'Log out'}
+            </button>
           </div>
         </header>
+        {error && <p className="auth-error" role="alert">{error}</p>}
 
         {/* Welcome Section */}
         <section className="dashboard-welcome">
@@ -107,10 +122,12 @@ function Dashboard() {
   <AlertTriangle size={24} />
   <span>Emergency SOS</span>
 </Link>
-<Link to="/admin" className="quick-action-link">
-  <ShieldCheck size={24} />
-  <span>Admin Dashboard</span>
-</Link>
+            {user.isAdmin && (
+              <Link to="/admin" className="quick-action-link">
+                <ShieldCheck size={24} />
+                <span>Admin Dashboard</span>
+              </Link>
+            )}
 
  
 <Link to="/analytics" className="quick-action-link">

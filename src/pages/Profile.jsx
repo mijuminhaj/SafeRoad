@@ -14,13 +14,13 @@ import {
   CheckCircle
 } from 'lucide-react';
 
+import { useAuth } from '../auth/useAuth';
 import './Profile.css';
 
 function Profile() {
+  const { user } = useAuth();
 
   const [profile, setProfile] = useState({
-    name: 'SafeRoad User',
-    email: 'user@example.com',
     phone: '',
     emergencyContact: '',
     alertsEnabled: false
@@ -95,7 +95,7 @@ function Profile() {
 
             <div>
               <h2>Personal Information</h2>
-              <p>Update your account details below.</p>
+              <p>View your SafeRoad account details and try the prototype preferences.</p>
             </div>
 
           </div>
@@ -113,10 +113,9 @@ function Profile() {
                 type="text"
                 id="name"
                 name="name"
-                value={profile.name}
-                onChange={handleChange}
-                placeholder="Enter your full name"
-                required
+                value={user.name}
+                autoComplete="name"
+                readOnly
               />
 
             </div>
@@ -132,10 +131,9 @@ function Profile() {
                 type="email"
                 id="email"
                 name="email"
-                value={profile.email}
-                onChange={handleChange}
-                placeholder="Enter your email"
-                required
+                value={user.email}
+                autoComplete="email"
+                readOnly
               />
 
             </div>
@@ -229,9 +227,9 @@ function Profile() {
           <ShieldCheck size={21} />
 
           <p>
-            Your profile is currently stored only in temporary
-            page state. Persistent storage and account security
-            will be implemented with AWS Cognito and DynamoDB.
+            Your name and email come from Cognito. Phone, emergency contact
+            and alert preferences on this screen are prototype fields.
+            Changes last until you leave the page.
           </p>
 
         </div>

@@ -41,7 +41,8 @@
 }
 
 .navbar-links a,
-.navbar-login {
+.navbar-login,
+.navbar-logout {
   color: var(--text-muted);
   font-size: 14px;
   font-weight: 600;
@@ -49,14 +50,50 @@
 }
 
 .navbar-links a:hover,
-.navbar-login:hover {
+.navbar-login:hover,
+.navbar-logout:hover:enabled {
   color: var(--accent-teal);
 }
 
 .navbar-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 22px;
+}
+
+.navbar-logout {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.navbar-logout:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.navbar-logout-error {
+  margin: 0;
+  color: #ffb4ab;
+  font-size: 14px;
+}
+
+.navbar-actions .navbar-logout-error {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  padding: 8px 12px;
+  background: #102B49;
+  border-radius: 8px;
+}
+
+.navbar-links .navbar-logout-error {
+  display: none;
 }
 
 .navbar-button {
@@ -118,6 +155,10 @@
 
   .mobile-login,
   .mobile-start {
+    display: block;
+  }
+
+  .navbar-links .navbar-logout-error {
     display: block;
   }
 

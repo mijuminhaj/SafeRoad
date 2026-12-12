@@ -15,9 +15,11 @@ import {
   MapPin
 } from 'lucide-react';
 
+import { useAuth } from '../auth/useAuth';
 import './AdminDashboard.css';
 
 function AdminDashboard() {
+  const { user } = useAuth();
 
   // Sample reports for frontend testing
   const [reports, setReports] = useState([
@@ -205,7 +207,7 @@ function AdminDashboard() {
 
           <div className="admin-profile">
             <ShieldCheck size={22} />
-            <span>Administrator</span>
+            <span>{user.name || user.email || 'Administrator'}</span>
           </div>
 
         </header>
@@ -216,7 +218,7 @@ function AdminDashboard() {
           <div>
             <span>ADMINISTRATION PANEL</span>
 
-            <h2>Welcome, Administrator!</h2>
+            <h2>Welcome{user.name ? ', ' + user.name : ''}!</h2>
 
             <p>
               Review accident and road hazard reports
@@ -327,10 +329,8 @@ function AdminDashboard() {
           <Users size={20} />
 
           <p>
-            This is currently a frontend prototype.
-            Sample reports are used for testing.
-            Report storage, administrator permissions and
-            approval workflows will be connected through AWS later.
+            This prototype uses sample reports. Changes to report
+            status last until you leave the page.
           </p>
 
         </div>

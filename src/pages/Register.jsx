@@ -1,123 +1,80 @@
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { signUp } from 'aws-amplify/auth';
+import { AuthCard, AuthFeedback, EmailField, PasswordField, SubmitButton } from '../auth/AuthForm';
+import { useAuthAction } from '../auth/useAuthAction';
 
-import { Link } from 'react-router-dom';
-import { ShieldCheck, Eye, EyeOff } from 'lucide-react';
-import { useState } from 'react';
-import './Login.css';
+export default function Register() {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const { busy, error, setError, run } = useAuthAction();
 
-function Register() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  function handleRegister(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
 
-const handleRegister = (event) => {
-  event.preventDefault();
+    void run(async () => {
+      const password = form.get('password');
+      if (password !== form.get('confirmPassword')) {
+        setError('Passwords do not match.');
+        return;
+      }
 
-  const password = event.target.password.value;
-  const confirmPassword = event.target.confirmPassword.value;
+      const name = form.get('name').trim();
+      if (!name) {
+        setError('Enter your full name.');
+        return;
+      }
 
-  if (password !== confirmPassword) {
-    alert('Passwords do not match. Please try again.');
-    return;
+      const email = form.get('email').trim();
+      const phone = form.get('phone').trim().replace(/[\s()-]/g, '');
+      if (phone && !/^\+[1-9]\d{1,14}$/.test(phone)) {
+        setError('Enter your phone number with its country code, starting with +, or leave it blank.');
+        return;
+      }
+
+      const { isSignUpComplete, nextStep } = await signUp({
+        username: email,
+        password,
+        options: {
+          userAttributes: { name, email, ...(phone ? { phone_number: phone } : {}) }
+        }
+      });
+
+      if (nextStep.signUpStep === 'CONFIRM_SIGN_UP') {
+        navigate('/verify-email', { replace: true, state: { email, from: state?.from } });
+      } else if (isSignUpComplete) {
+        navigate('/login', {
+          replace: true,
+          state: { email, from: state?.from, notice: 'Account created. You can now sign in.' }
+        });
+      } else {
+        setError('SafeRoad could not complete registration. Contact support if this continues.');
+      }
+    });
   }
 
-  alert('Registration is currently a prototype. Amazon Cognito is not connected yet.');
-};
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Link to="/" className="auth-logo">
-          <ShieldCheck size={34} />
-          <span>Safe<span className="gradient-text">Road</span></span>
-        </Link>
-
-        <h1>Create Account</h1>
-        <p>Join SafeRoad and make every journey safer</p>
-
-        <form onSubmit={handleRegister}>
+    <AuthCard title="Create Account" description="Join SafeRoad and make every journey safer" backHome>
+      <form onSubmit={handleRegister}>
+        <fieldset className="auth-fields" disabled={busy}>
           <div className="form-group">
             <label htmlFor="name">Full Name</label>
-            <input
-              type="text"
-              id="name"
-              placeholder="Enter your full name"
-              required
-            />
+            <input id="name" name="name" placeholder="Enter your full name" autoComplete="name" required />
           </div>
-
+          <EmailField />
           <div className="form-group">
-            <label htmlFor="email">Email Address</label>
-            <input
-              type="email"
-              id="email"
-              placeholder="Enter your email"
-              required
-            />
+            <label htmlFor="phone">Phone Number (optional)</label>
+            <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+ country code and number" />
           </div>
-
-          <div className="form-group">
-            <label htmlFor="phone">Phone Number</label>
-            <input
-              type="tel"
-              id="phone"
-              placeholder="Enter your phone number"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <div className="password-input-wrapper">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                id="password"
-                placeholder="Create a password"
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="confirmPassword">Confirm Password</label>
-            <div className="password-input-wrapper">
-              <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                id="confirmPassword"
-                placeholder="Confirm your password"
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-              >
-                {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" className="primary-button auth-button">
-            Create Account
-          </button>
-        </form>
-
-        <p className="auth-switch">
-          Already have an account? <Link to="/login">Login</Link>
-        </p>
-
-        <Link to="/" className="back-home">
-          ← Back to Home
-        </Link>
-      </div>
-    </div>
+          <PasswordField label="Password" placeholder="Create a password" />
+          <PasswordField name="confirmPassword" label="Confirm Password" placeholder="Confirm your password" />
+        </fieldset>
+        <AuthFeedback error={error} />
+        <SubmitButton busy={busy}>Create Account</SubmitButton>
+      </form>
+      <p className="auth-switch">
+        Already have an account? <Link to="/login" state={state}>Login</Link>
+      </p>
+    </AuthCard>
   );
 }
-
-export default Register;

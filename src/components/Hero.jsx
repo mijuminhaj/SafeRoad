@@ -1,5 +1,6 @@
 
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
 import './Hero.css';
 import {
   ShieldCheck,
@@ -10,6 +11,8 @@ import {
 } from 'lucide-react';
 
 function Hero() {
+  const { user, loading } = useAuth();
+
   return (
  <section id="home" className="hero reveal">
       <div className="hero-container">
@@ -35,9 +38,11 @@ function Hero() {
           </p>
 
           <div className="hero-buttons">
-            <Link to="/register" className="primary-button">
-              Get Started <ArrowRight size={18} />
-            </Link>
+            {!loading && (
+              <Link to={user ? '/dashboard' : '/register'} className="primary-button">
+                {user ? 'Dashboard' : 'Get Started'} <ArrowRight size={18} />
+              </Link>
+            )}
 
             <Link to="/live-map" className="secondary-button">
               Explore Live Map <MapPin size={18} />

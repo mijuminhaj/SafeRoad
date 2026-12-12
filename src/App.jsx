@@ -18,23 +18,10 @@ import AdminDashboard from './pages/AdminDashboard';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
+import VerifyEmail from './pages/VerifyEmail';
+import { RequireAdmin, RequireAuth, SignedOutOnly } from './auth/AuthRoutes';
 import { useEffect } from 'react';
 function Home() {
-  return (
-    <div className="app-container">
-      <Navbar />
-      <Hero />
-      <Features />
-      <HowItWorks />
-      <About />
-      <Footer />
-    </div>
-  );
-}
-
-
-function App() {
-
   useEffect(() => {
     const elements = document.querySelectorAll('.reveal');
 
@@ -58,21 +45,42 @@ function App() {
   }, []);
 
   return (
+    <div className="app-container">
+      <Navbar />
+      <Hero />
+      <Features />
+      <HowItWorks />
+      <About />
+      <Footer />
+    </div>
+  );
+}
+
+
+function App() {
+  return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/report-accident" element={<ReportAccident />} />
-        <Route path="/report-hazard" element={<ReportHazard />} />
-        <Route path="/live-map" element={<LiveMap />} />
-        <Route path="/emergency-sos" element={<EmergencySOS />} />
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/analytics" element={<AnalyticsDashboard />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/notifications" element={<Notifications />} />
+        <Route element={<SignedOutOnly />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+        </Route>
+        <Route element={<RequireAuth />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/report-accident" element={<ReportAccident />} />
+          <Route path="/report-hazard" element={<ReportHazard />} />
+          <Route path="/live-map" element={<LiveMap />} />
+          <Route path="/emergency-sos" element={<EmergencySOS />} />
+          <Route path="/analytics" element={<AnalyticsDashboard />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminDashboard />} />
+          </Route>
+        </Route>
       </Routes>
     </BrowserRouter>
   );
