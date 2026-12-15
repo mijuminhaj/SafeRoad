@@ -64,3 +64,9 @@ The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mman
 ## Planned behavior
 
 The future backend will publish reports and send nearby incident alerts only after an administrator approves the report. Nearby alerts require explicit opt-in, and SOS will message only the user's chosen contacts. Hotspot summaries will describe historical reports in a given area and time range.
+
+## Phase 5 DynamoDB infrastructure
+
+Four DynamoDB development tables and both Reports indexes are active in `us-east-1`. Manual Reports CRUD testing passed with synthetic data. GSI queries and automatic notification TTL deletion are still untested, and point-in-time recovery is disabled during development. Lambda and API Gateway integration is pending. The frontend has no DynamoDB connection.
+
+See [the DynamoDB documentation](docs/DYNAMODB.md) for deployed settings, verification results, proposed item schemas and access patterns, and backend authorization and IAM requirements.
