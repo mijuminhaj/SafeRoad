@@ -21,7 +21,8 @@ export default function AuthProvider({ children }) {
 
         const claims = tokens?.idToken?.payload;
         const groups = tokens?.accessToken?.payload['cognito:groups'];
-        setUser(claims ? {
+        setUser(typeof claims?.sub === 'string' && claims.sub ? {
+          id: claims.sub,
           name: typeof claims.name === 'string' ? claims.name : '',
           email: typeof claims.email === 'string' ? claims.email : '',
           isAdmin: Boolean(adminGroup && Array.isArray(groups) && groups.includes(adminGroup))

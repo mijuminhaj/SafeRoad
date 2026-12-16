@@ -251,7 +251,7 @@
   transition: 0.3s ease;
 }
 
-.profile-save-button:hover {
+.profile-save-button:not(:disabled):hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 25px rgba(0, 213, 192, 0.18);
 }
@@ -287,6 +287,49 @@
   color: #A9BCD2;
   font-size: 12px;
   line-height: 1.7;
+}
+
+.profile-settings {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-help,
+.profile-feedback,
+.profile-error {
+  color: #A9BCD2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.profile-feedback,
+.profile-error {
+  margin: 12px 0;
+}
+
+.profile-error {
+  color: #FFB7B7;
+}
+
+.profile-retry {
+  margin-bottom: 18px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.profile-settings:disabled input:not([type="checkbox"]),
+.profile-settings:disabled .profile-slider,
+.profile-save-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.profile-switch input:focus-visible + .profile-slider {
+  outline: 2px solid #EAF4FF;
+  outline-offset: 3px;
 }
 
 /* Responsive */
