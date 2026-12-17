@@ -425,3 +425,76 @@
   border-color: #00D5C0;
   background: #143653;
 }
+
+.dashboard-reports-heading,
+.dashboard-report-top,
+.dashboard-report-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-reports-heading {
+  margin-bottom: 18px;
+}
+
+.dashboard-reports-heading h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.recent-reports button {
+  margin-top: 16px;
+}
+
+.dashboard-report-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dashboard-report {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 15px;
+  background: #10243B;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-report h3,
+.dashboard-report p {
+  margin: 0;
+}
+
+.dashboard-report p {
+  margin-top: 8px;
+  color: #A9BCD2;
+  font-size: 14px;
+}
+
+.dashboard-report-description {
+  white-space: pre-wrap;
+}
+
+.dashboard-report-status {
+  padding: 4px 9px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: #00D5C0;
+  font-size: 13px;
+}
+
+.dashboard-report-status[data-status="PENDING"] {
+  color: #FFC857;
+}
+
+.dashboard-report-pagination {
+  margin-top: 16px;
+  color: #A9BCD2;
+  font-size: 14px;
+}

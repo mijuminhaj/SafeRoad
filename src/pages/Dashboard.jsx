@@ -1,5 +1,6 @@
 
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 import {
   ShieldCheck,
@@ -8,20 +9,24 @@ import {
   FileText,
   Bell,
   PlusCircle,
-  Clock,
-  CheckCircle,
   BarChart3,
   User
 } from 'lucide-react';
 
 import { useAuth } from '../auth/useAuth';
 import { useAuthAction } from '../auth/useAuthAction';
+import DashboardReports from './DashboardReports';
 import './Dashboard.css';
 
 function Dashboard() {
   const { user, logout } = useAuth();
   const { busy, error, run } = useAuthAction();
   const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
+
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#reports') document.getElementById('reports')?.scrollIntoView();
+  }, [hash]);
 
   return (
     <div className="dashboard-page">
@@ -154,43 +159,7 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Statistics */}
-        <section className="dashboard-section">
-          <h2>My Activity</h2>
-
-          <div className="dashboard-stats">
-            <div className="dashboard-stat-card">
-              <FileText size={25} />
-              <h3>0</h3>
-              <p>Total Reports</p>
-            </div>
-
-            <div className="dashboard-stat-card">
-              <Clock size={25} />
-              <h3>0</h3>
-              <p>Pending Reports</p>
-            </div>
-
-            <div className="dashboard-stat-card">
-              <CheckCircle size={25} />
-              <h3>0</h3>
-              <p>Approved Reports</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Recent Reports */}
-        <section className="dashboard-section" id="reports">
-          <h2>Recent Reports</h2>
-
-          <div className="recent-reports">
-            <FileText size={35} />
-            <h3>No Reports Yet</h3>
-            <p>
-              Your accident and road hazard reports will appear here.
-            </p>
-          </div>
-        </section>
+        <DashboardReports key={user.id} accountId={user.id} />
 
         {/* Safety Alerts */}
         <section className="dashboard-section" id="alerts">

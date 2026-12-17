@@ -1,6 +1,6 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. Reports, admin moderation, the map, analytics, safety notifications, and SOS currently use sample data or temporary page state. The Profile page saves preferences through the deployed AWS Profile API. The SOS demo sends no messages.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, dashboard history, admin moderation, and Profile page use authenticated AWS API requests. The map, analytics, safety notifications, and SOS use sample data or temporary page state. The SOS demo sends no messages.
 
 ## Run locally
 
@@ -79,6 +79,50 @@ npm test --prefix backend
 node --experimental-vm-modules --test tests/profile-api.test.mjs
 ```
 
+## Reports API (Phase 7)
+
+The accident and hazard forms submit through `POST /reports`. The dashboard loads private history through `GET /reports/me` using the same `VITE_API_BASE_URL` and Cognito access token as Profile. It follows all API cursors before showing totals and displays 20 reports at a time with **Show More**. Reports start as **Pending**. Photo uploads are pending.
+
+See the [Reports backend documentation](backend/REPORTS.md) for validation, pagination, IAM permissions and separate Lambda packaging instructions.
+
+### Test Reports locally
+
+1. Set `VITE_API_BASE_URL=https://eizgqkl8a9.execute-api.us-east-1.amazonaws.com` in `.env.local`, run `npm run dev`, and sign in with an authorized test account. The configured API needs both Reports routes and browser CORS for the Vite origin.
+2. From the dashboard, submit a test accident and hazard using a location, incident date and time, and description. Select a severity for the hazard. Confirm that photo selection is disabled, repeated clicks during submission send one request, and confirmation shows **Pending**.
+3. Select **View My Reports** and confirm both records and the total and pending counts. Use **Refresh** if a new record takes a moment to appear. With an account that already has more than 20 reports, use **Show More** and confirm the initial totals already include those records.
+4. Try a whitespace-only description, then go offline and try submitting valid values. Confirm that the form shows an error and keeps the entries. After reconnecting, check history before retrying a submission whose outcome was unclear. On the dashboard, confirm that a failed load offers **Retry**.
+5. Sign in with a different authorized account and confirm it sees only its own reports. An account with no reports should show an empty history and zero counts.
+
+Local submissions create records in the configured backend. To exercise both API clients with mocked authentication, HTTP transport and DynamoDB, run these commands from the repository root.
+
+```powershell
+npm ci --prefix backend
+npm test --prefix backend
+node --experimental-vm-modules --test tests/profile-api.test.mjs tests/reports-api.test.mjs
+```
+
+## Admin Dashboard (Phase 7B)
+
+The admin dashboard reads the Pending, Approved, and Rejected queues from the [Admin Reports API](backend/ADMIN-REPORTS.md). It follows the API cursors for all three queues to calculate the overview counts, then displays the selected queue in pages of 20. DynamoDB's status index can briefly lag after a decision. The dashboard applies confirmed updates immediately for the current session and **Refresh** reloads the API queues.
+
+Authorized administrators can inspect the reported location and description before deciding. These details stay in the owner history and administrator review workflows. The admin response masks common email addresses and phone numbers and excludes account identifiers and structured contact fields. The submission forms ask users to leave out sensitive personal information.
+
+### Test Admin Dashboard locally
+
+1. Configure `VITE_API_BASE_URL` in `.env.local` and run `npm run dev`. The configured HTTP API must have both Admin Reports routes, its Cognito authorizer, and browser CORS for the Vite origin, `GET`, `PATCH`, `Authorization`, and `Content-Type`.
+2. Sign in with an authorized `Admins` account and open `/admin`. Switch between statuses and compare the overview with the queues. For a status with more than 20 reports, use **Next** and **Previous** and verify the overview counts include all pages.
+3. Use designated test reports to check **Approve** and **Reject**. Verify that location and multiline description appear as plain text, with synthetic email addresses and phone numbers masked. First cancel the confirmation and verify the status stays pending. Then confirm a decision, verify the success message and updated counts, switch to the resulting status, and refresh to check persistence.
+4. To check conflict handling, load the same pending test report in two admin sessions. Moderate it in one, then try to decide it from the stale view. The second attempt should report the conflict and reload the queues.
+5. Sign in with an authorized regular test account and open `/admin`. Confirm that the page says **Access denied**. In the Vite development server, click **Check Admin API (development only)**. It makes a live read-only request to the configured Admin Reports API with the current Cognito session and should display **HTTP 403**. The check displays only the status and never prints the token or reads returned report data. The button is absent from the production build.
+
+Run `node --experimental-vm-modules --test tests/admin-reports-api.test.mjs` for mocked integration coverage. Install the backend dependencies first with `npm ci --prefix backend`.
+
+### Phase 7 verification
+
+The project maintainer reported that the live AWS checks for Phase 7 reporting and administrator review passed and that the fictional test reports created for those checks were removed from the development data.
+
+Local release verification on Node.js 22 passed frontend lint, the production build, 28 backend tests, and 14 mocked integration tests. The automated suites cover report submission, owner-only history, admin access, moderation decisions, and contact masking in administrator review.
+
 ## Check and build
 
 ```sh
@@ -87,7 +131,7 @@ npm run build
 npm run preview
 ```
 
-Vite writes the production files to `dist/`, and preview serves that build locally. For a release, set the public Cognito values and `VITE_API_BASE_URL` from `.env.example` explicitly in the production build environment. The example file is a template. Vite also loads `.env.local` in production mode, and build-process environment values override dotenv files. A build can succeed with missing settings. Confirm that it targets the intended user pool, public app client, admin group, and Profile API before publishing. [Vite environment precedence](https://vite.dev/guide/env-and-mode.html)
+Vite writes the production files to `dist/`, and preview serves that build locally. For a release, set the public Cognito values and `VITE_API_BASE_URL` from `.env.example` explicitly in the production build environment. The example file is a template. Vite also loads `.env.local` in production mode, and build-process environment values override dotenv files. A build can succeed with missing settings. Confirm that it targets the intended user pool, public app client, admin group, and API base URL before publishing. [Vite environment precedence](https://vite.dev/guide/env-and-mode.html)
 
 The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mmanslff.cloudfront.net/). Its CloudFront configuration must serve `index.html` for direct visits and refreshes on React routes while serving assets at their own paths. The app uses relative routes and calls Cognito directly, so it has no localhost authentication redirect or Hosted UI callback dependency.
 
@@ -97,6 +141,6 @@ The future backend will publish reports and send nearby incident alerts only aft
 
 ## Phase 5 DynamoDB infrastructure
 
-Four DynamoDB development tables and both Reports indexes are active in `us-east-1`. Manual Reports CRUD testing passed with synthetic data. GSI queries and automatic notification TTL deletion are still untested, and point-in-time recovery is disabled during development. The Profile Lambda and API Gateway integration is active. The frontend accesses profile data through the API.
+Four DynamoDB development tables and both Reports indexes are active in `us-east-1`. The Phase 5 manual Reports CRUD check passed with synthetic data. See [Phase 7 verification](#phase-7-verification) for the reporting and review results. Automatic notification TTL deletion remains unverified, and point-in-time recovery is disabled during development. The Profile Lambda and API Gateway integration is active. The frontend accesses profile data through the API.
 
 See [the DynamoDB documentation](docs/DYNAMODB.md) for deployed settings, verification results, proposed item schemas and access patterns, and backend authorization and IAM requirements.

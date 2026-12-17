@@ -1,6 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthCard } from './AuthForm';
 import { useAuth } from './useAuth';
+
+const AdminApiAccessCheck = import.meta.env.DEV ? lazy(() => import('./AdminApiAccessCheck')) : null;
 
 function SessionLoading() {
   return (
@@ -29,6 +32,11 @@ export function RequireAdmin() {
 
   return (
     <AuthCard title="Access denied" description="This page is available to SafeRoad administrators.">
+      {AdminApiAccessCheck && (
+        <Suspense fallback={null}>
+          <AdminApiAccessCheck key={user.id} accountId={user.id} />
+        </Suspense>
+      )}
       <Link to="/dashboard" className="back-home">← Back to Dashboard</Link>
     </AuthCard>
   );

@@ -457,3 +457,108 @@
     flex-wrap: wrap;
   }
 }
+
+.admin-review-notice {
+  margin: 0 0 28px;
+}
+
+.admin-main,
+.admin-report-info,
+.admin-report-details {
+  min-width: 0;
+}
+
+.admin-report-info,
+.admin-profile,
+.admin-feedback {
+  overflow-wrap: anywhere;
+}
+
+.admin-queue-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: #A9BCD2;
+  font-size: 14px;
+}
+
+.admin-queue-controls label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-queue-controls select,
+.admin-queue-controls button,
+.admin-empty button {
+  padding: 8px 12px;
+  border: 1px solid rgba(0, 213, 192, 0.45);
+  border-radius: 8px;
+  background: #10243B;
+  color: #EAF4FF;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-empty button {
+  margin-top: 14px;
+}
+
+.admin-queue-controls :disabled,
+.admin-action-buttons :disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.admin-action-buttons .admin-approve-button:disabled {
+  background: rgba(0, 213, 192, 0.13);
+  color: #00D5C0;
+}
+
+.admin-action-buttons .admin-reject-button:disabled {
+  background: rgba(255, 107, 129, 0.12);
+  color: #FF6B81;
+}
+
+.admin-queue-group {
+  margin-top: 22px;
+  scroll-margin-top: 16px;
+}
+
+.admin-queue-group > h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.admin-pagination {
+  margin-top: 20px;
+}
+
+.admin-feedback {
+  margin: 12px 0 16px;
+  color: #A9BCD2;
+}
+
+.admin-feedback-error {
+  color: #FFADB1;
+}
+
+.admin-incident-details {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-incident-details dt {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.admin-incident-details dd {
+  margin: 2px 0 0;
+  color: #A9BCD2;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
