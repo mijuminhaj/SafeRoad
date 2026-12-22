@@ -1,0 +1,125 @@
+.incident-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 23px;
+}
+
+.incident-picker .place-search {
+  padding: 0;
+}
+
+.incident-picker .place-search-error {
+  color: #FFADB1;
+}
+
+.incident-picker:is(:fullscreen, .maplibregl-pseudo-fullscreen) {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 14px;
+  background: #102B49;
+}
+
+.incident-picker:is(:fullscreen, .maplibregl-pseudo-fullscreen) .incident-picker-map {
+  flex: 1 0 230px;
+}
+
+.incident-picker-confirm {
+  overflow-wrap: anywhere;
+}
+
+.incident-picker h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.incident-picker h2 svg {
+  color: #00D5C0;
+}
+
+.incident-picker h2 span,
+.incident-picker p {
+  color: #A9BCD2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.incident-picker h2 span {
+  font-weight: 400;
+}
+
+.incident-picker p:empty {
+  display: none;
+}
+
+.incident-picker-map {
+  position: relative;
+  height: clamp(230px, 45vw, 330px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 9px;
+  background: #071426;
+}
+
+.incident-picker-canvas,
+.incident-picker-map-message {
+  position: absolute;
+  inset: 0;
+}
+
+.incident-picker-canvas .maplibregl-canvas-container.maplibregl-interactive {
+  cursor: crosshair;
+}
+
+.incident-picker-canvas .maplibregl-marker {
+  pointer-events: none;
+}
+
+.incident-picker-map-message {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  background: #071426;
+}
+
+.incident-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.incident-picker-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(0, 213, 192, 0.3);
+  border-radius: 8px;
+  background: rgba(0, 213, 192, 0.08);
+  color: #EAF4FF;
+  font-size: 13px;
+}
+
+.incident-picker-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.incident-picker-map .maplibregl-ctrl button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.incident-picker-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  border-radius: 8px;
+}

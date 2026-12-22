@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, ArrowLeft, MapPin, Calendar, Clock, Upload, AlertTriangle } from 'lucide-react';
+import IncidentLocationPicker from '../components/IncidentLocationPicker';
 import { submitReport } from '../api/reports';
 import { categories, makeReport, severityLabels } from '../api/reportFields';
 import './ReportForm.css';
 
 export default function ReportForm({ accountId, reportType }) {
   const [state, setState] = useState({ phase: 'ready' });
+  const [coordinates, setCoordinates] = useState(null);
+  const [preview, setPreview] = useState(null);
   const request = useRef(null);
   const hazard = reportType === 'HAZARD';
   const label = hazard ? 'Hazard' : 'Accident';
@@ -17,12 +20,12 @@ export default function ReportForm({ accountId, reportType }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (request.current) return;
+    if (request.current || preview) return;
     const form = event.currentTarget;
 
     let report;
     try {
-      report = makeReport(reportType, new FormData(form));
+      report = makeReport(reportType, new FormData(form), coordinates);
     } catch (error) {
       setState({ phase: 'error', message: error.message });
       return;
@@ -35,6 +38,7 @@ export default function ReportForm({ accountId, reportType }) {
       const saved = await submitReport(report, { accountId, signal: controller.signal });
       if (controller.signal.aborted) return;
       form.reset();
+      setCoordinates(null);
       setState({ phase: 'success', status: saved.status });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -81,16 +85,25 @@ export default function ReportForm({ accountId, reportType }) {
             <div className="report-notice">
               <ShieldCheck size={20} />
               <p id="report-privacy">
-                An administrator can review the location and description. Include only incident details.
-                Leave out names, phone numbers, email addresses, and other sensitive personal information.
+                An administrator can review the location and description. Approved incident coordinates
+                may be displayed to other users. Leave out private residential locations, names, phone
+                numbers, email addresses, and other personal information.
               </p>
             </div>
 
             <div className="report-field">
               <label htmlFor="location"><MapPin size={16} /> {label} Location</label>
-              <input id="location" name="location" aria-describedby="report-privacy"
-                placeholder={`Enter the ${label.toLowerCase()} location`} required />
+              <input id="location" name="location" aria-describedby="report-privacy report-location-help"
+                placeholder="Enter a road, junction, or public landmark" required={!coordinates} />
+              <p id="report-location-help" className="report-location-help">
+                Enter a location, add a map pin, or provide both.
+              </p>
             </div>
+
+            {!submitted && (
+              <IncidentLocationPicker value={coordinates} onChange={setCoordinates} disabled={submitting}
+                candidate={preview} setCandidate={setPreview} />
+            )}
 
             <div className="report-row">
               <div className="report-field">
@@ -143,11 +156,12 @@ export default function ReportForm({ accountId, reportType }) {
           {submitted ? (
             <button type="button" className="report-submit" onClick={startNewReport}>Start Another Report</button>
           ) : (
-            <button type="submit" className="report-submit" disabled={submitting}>
+            <button type="submit" className="report-submit" disabled={submitting || Boolean(preview)}>
               {submitting ? 'Submitting report…' : `Submit ${label} Report`}
             </button>
           )}
           {submitting && <p className="report-feedback" role="status">Sending your report to SafeRoad…</p>}
+          {preview && <p className="report-feedback">Confirm or cancel the map preview before submitting.</p>}
         </form>
       </div>
     </div>

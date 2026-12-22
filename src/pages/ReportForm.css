@@ -121,6 +121,12 @@
   color: #71869E;
 }
 
+.report-location-help {
+  color: #A9BCD2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .report-field textarea {
   resize: vertical;
   min-height: 120px;

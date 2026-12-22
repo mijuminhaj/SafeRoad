@@ -1,6 +1,6 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, dashboard history, admin moderation, and Profile page use authenticated AWS API requests. The map, analytics, safety notifications, and SOS use sample data or temporary page state. The SOS demo sends no messages.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, and Profile page use authenticated AWS API requests. Analytics, safety notifications, and SOS use sample data or temporary page state. The SOS demo sends no messages.
 
 ## Run locally
 
@@ -123,10 +123,49 @@ The project maintainer reported that the live AWS checks for Phase 7 reporting a
 
 Local release verification on Node.js 22 passed frontend lint, the production build, 28 backend tests, and 14 mocked integration tests. The automated suites cover report submission, owner-only history, admin access, moderation decisions, and contact masking in administrator review.
 
+## Phase 8 live incident mapping and location search
+
+### Map architecture and configuration
+
+MapLibre GL JS renders Amazon Location Hybrid satellite imagery on `/live-map`, `/report-accident` and `/report-hazard`. The pages share the map loader, worker configuration and Kerala starting view in [amazonMap.js](src/maps/amazonMap.js). [PlaceSearch](src/components/PlaceSearch.jsx) calls Amazon Location SearchText directly, limits results to India and biases up to five matches toward Kerala.
+
+Set the following values in the ignored `.env.local` file for development and in the build environment for production. Restart Vite after changes.
+
+| Setting | Purpose |
+| --- | --- |
+| `VITE_LOCATION_REGION` | AWS region for Amazon Location Maps and Places |
+| `VITE_LOCATION_API_KEY` | Browser key for Hybrid map resources and SearchText. Restrict it to the required operations and allowed site origins. |
+| `VITE_API_BASE_URL` | HTTPS API Gateway base URL, including the stage if applicable. Enable browser CORS for the frontend origin and allow the Authorization header. |
+
+Vite embeds `VITE_*` values in the browser bundle. Keep actual keys out of Git and leave the key field blank in `.env.example`. Configure `MAP_REPORTS_CURSOR_KEY` only on the backend. See the [map API guide](backend/MAP-REPORTS.md) for Lambda settings, the response contract and DynamoDB permissions.
+
+### Selecting an incident location
+
+On either reporting page, enter a location manually, add a pin, or use both. Click or tap the map to set or move the pin. Press Enter or choose **Search**, select a result, then confirm or cancel the preview. **Use Current Location** requests browser permission and also requires confirmation. **Remove Pin** preserves manual text. A text-only report can be submitted without map access and will have no marker.
+
+### Reading the Live Map
+
+The shared reports client sends a Cognito access token to `GET /reports/map`. The Lambda queries `StatusCreatedAtIndex` and rechecks current approval, verification and coordinates against the reports table. The rolling seven-day window uses the submission timestamp. Approved reports may no longer reflect current road conditions.
+
+The client follows encrypted cursors even through empty pages, deduplicates by report ID and stops after ten pages of up to 50 candidates each. A warning identifies incomplete results. **Refresh** starts a new request from the first page. The sidebar counts and filters use the same validated reports as the map.
+
+Red pins indicate accidents and orange pins indicate road hazards. Select a sidebar entry to zoom to its pin, or open a pin for category, report type, incident date and time, and available hazard severity. The endpoint omits reporter identities, descriptions and contact information.
+
+### Phase 8 verification
+
+The maintainer confirmed that the live AWS tests for Phase 8 passed and that all five fictional test records were deleted.
+
+Local verification on Node.js 26.14.0 passed lint, 13 frontend tests, 14 mocked API integration tests, 36 backend tests and the production build. Vite reported a chunk-size warning. Earlier Chrome checks covered the desktop accident form and mobile-emulated hazard form using real MapLibre controls with mocked map responses, search, GPS and submission. Those checks did not contact live AWS services.
+
 ## Check and build
+
+Install backend dependencies with `npm ci --prefix backend` before running the suites. The integration tests use Node's experimental VM modules.
 
 ```sh
 npm run lint
+node --test "src/**/*.test.js"
+node --experimental-vm-modules --test "tests/*.test.mjs"
+npm --prefix backend test
 npm run build
 npm run preview
 ```
@@ -137,7 +176,7 @@ The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mman
 
 ## Planned behavior
 
-The future backend will publish reports and send nearby incident alerts only after an administrator approves the report. Nearby alerts require explicit opt-in, and SOS will message only the user's chosen contacts. Hotspot summaries will describe historical reports in a given area and time range.
+Planned nearby alerts will require explicit opt-in and administrator approval of the report. SOS will message only the user's chosen contacts. Hotspot summaries will describe historical reports in a given area and time range.
 
 ## Phase 5 DynamoDB infrastructure
 

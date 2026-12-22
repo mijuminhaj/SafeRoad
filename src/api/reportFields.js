@@ -24,7 +24,27 @@ function reportText(value, field, maxLength, multiline = false) {
   return cleaned;
 }
 
-export function makeReport(reportType, fields) {
+export function isIncidentCoordinatePair(point) {
+  return Number.isFinite(point?.latitude) && Math.abs(point.latitude) <= 90 &&
+    Number.isFinite(point?.longitude) && Math.abs(point.longitude) <= 180;
+}
+
+function makeLocation(rawLabel, coordinates) {
+  const location = {};
+  if (rawLabel !== '' || coordinates === null) {
+    location.label = reportText(rawLabel, 'Location label', 200);
+  }
+  if (coordinates !== null) {
+    if (!isIncidentCoordinatePair(coordinates)) {
+      throw new Error('Supply both numeric coordinates within latitude and longitude bounds.');
+    }
+    const { latitude, longitude } = coordinates;
+    Object.assign(location, { latitude, longitude });
+  }
+  return location;
+}
+
+export function makeReport(reportType, fields, coordinates = null) {
   const category = fields.get('category');
   const incidentDate = fields.get('incidentDate');
   const incidentTime = fields.get('incidentTime');
@@ -42,7 +62,7 @@ export function makeReport(reportType, fields) {
   const report = {
     reportType,
     category,
-    location: { label: reportText(fields.get('location') ?? '', 'Location label', 200) },
+    location: makeLocation(fields.get('location') ?? '', coordinates),
     incidentDate,
     incidentTime,
     description: reportText(fields.get('description') ?? '', 'Description', 2000, true)

@@ -25,8 +25,11 @@ function getReportsUrl(path, cursor) {
   throw new Error('The SafeRoad Reports API is unavailable. Check the VITE_API_BASE_URL setting.');
 }
 
-async function requestReports(method, path, { accountId, signal, cursor }, body) {
+export class ReportAuthError extends Error {}
+
+export async function requestReports(method, path, { accountId, signal, cursor, limit }, body) {
   const url = getReportsUrl(path, cursor);
+  if (limit !== undefined) url.searchParams.set('limit', limit);
   signal?.throwIfAborted();
 
   let accessToken;
@@ -34,15 +37,15 @@ async function requestReports(method, path, { accountId, signal, cursor }, body)
     const session = await fetchAuthSession();
     accessToken = session.tokens?.accessToken;
   } catch {
-    throw new Error('Could not verify your SafeRoad session. Sign in again and retry.');
+    throw new ReportAuthError('Could not verify your SafeRoad session. Sign in again and retry.');
   }
 
   signal?.throwIfAborted();
   if (accessToken?.payload?.token_use !== 'access') {
-    throw new Error('Your SafeRoad session has expired. Sign in again and retry.');
+    throw new ReportAuthError('Your SafeRoad session has expired. Sign in again and retry.');
   }
   if (!accountId || accessToken.payload.sub !== accountId) {
-    throw new Error('Your SafeRoad account changed. Reopen the page and try again.');
+    throw new ReportAuthError('Your SafeRoad account changed. Reopen the page and try again.');
   }
 
   const headers = {
@@ -62,6 +65,7 @@ async function requestReports(method, path, { accountId, signal, cursor }, body)
   }
 
   if (response.status !== (method === 'POST' ? 201 : 200)) {
+    if ([401, 403].includes(response.status)) throw new ReportAuthError(responseErrors[response.status]);
     throw new Error(responseErrors[response.status] ?? (method === 'POST'
       ? 'Could not confirm submission. Check My Reports before trying again.'
       : 'The SafeRoad Reports API is unavailable. Try again in a moment.'));

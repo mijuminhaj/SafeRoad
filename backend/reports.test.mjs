@@ -148,6 +148,8 @@ test('rejects invalid reports, client-managed metadata, and photo fields without
     { ...accident, location: { label: 'One\nTwo' } },
     { ...accident, location: { label: 'Main Street', status: 'APPROVED' } },
     { ...accident, location: { label: 'Main Street', latitude: 12 } },
+    { ...hazard, location: { label: 'Main Street', longitude: 0 } },
+    { ...hazard, location: { label: 'Main Street', latitude: 0, longitude: 181 } },
     { ...accident, location: { latitude: '12', longitude: 77 } },
     { ...accident, location: { latitude: 90.1, longitude: 0 } },
     { ...accident, location: { latitude: 0, longitude: -180.1 } },
@@ -167,6 +169,9 @@ test('rejects invalid reports, client-managed metadata, and photo fields without
   for (const payload of invalid) {
     assert.equal((await handler(event('POST', JSON.stringify(payload)))).statusCode, 400);
   }
+  const overflowingCoordinates = JSON.stringify({ ...accident, location: { latitude: 0, longitude: 0 } })
+    .replace('"longitude":0', '"longitude":1e309');
+  assert.equal((await handler(event('POST', overflowingCoordinates))).statusCode, 400);
   assert.equal((await handler(event('POST', '{'))).statusCode, 400);
   assert.equal((await handler(event('POST', undefined, { userId: 'other-user' }))).statusCode, 400);
   assert.equal((await handler(event('POST', 'é'.repeat(8193)))).statusCode, 413);
