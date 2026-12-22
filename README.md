@@ -1,10 +1,10 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, and Profile page use authenticated AWS API requests. Analytics, safety notifications, and SOS use sample data or temporary page state. The SOS demo sends no messages.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics and SOS use sample data or temporary page state. The SOS demo sends no messages.
 
 ## Run locally
 
-Use a Node.js version supported by Vite, such as Node.js 22.12 or later in the 22.x series. From the project folder in PowerShell, run the following commands.
+Use Node.js 22.24.0 for a tested 22.x environment. From the project folder in PowerShell, run the following commands.
 
 ```powershell
 npm ci
@@ -157,6 +157,54 @@ The maintainer confirmed that the live AWS tests for Phase 8 passed and that all
 
 Local verification on Node.js 26.14.0 passed lint, 13 frontend tests, 14 mocked API integration tests, 36 backend tests and the production build. Vite reported a chunk-size warning. Earlier Chrome checks covered the desktop accident form and mobile-emulated hazard form using real MapLibre controls with mocked map responses, search, GPS and submission. Those checks did not contact live AWS services.
 
+## Phase 9 nearby alerts and notification history
+
+### 9A · Nearby detection
+
+Dashboard, Live Map and Safety Notifications share an [account-scoped session](src/components/NearbyLayout.jsx). Choose **Enable Nearby Alerts** to request browser location. Choose 1, 5, 10 or 20 km (default 5 km) and filter accidents and road hazards independently. Profile preferences for future delivery do not start GPS or override this session.
+
+The client reuses the approved `GET /reports/map` feed. While monitoring, it refreshes reports every five minutes and supports manual refresh. GPS fixes recalculate straight-line [Haversine distances](src/maps/nearby.js) locally without another request. Results are deduplicated by report ID and sorted nearest first. Hidden tabs pause monitoring. Disabling alerts, leaving these three pages, signing out or changing accounts clears the watch. A permission failure offers a retry.
+
+These are in-app alerts. They cannot guarantee real-time traffic conditions or provide background emergency monitoring.
+
+### 9B · Authenticated history API
+
+The HTTP API Cognito JWT authorizer validates access tokens. The [Notifications Lambda](backend/notifications.mjs) checks token use, issuer, app client, expiry and subject. It derives the recipient exclusively from the verified subject. All four routes use payload version 2.0 and require an access token.
+
+| Route | Behavior |
+| --- | --- |
+| `POST /notifications` | Accept only `{"reportId":"r1"}`. Return 201 for a new item or 200 for a duplicate without resetting its read state. |
+| `GET /notifications` | Query the caller's partition. Return `notifications`, `historical: true` and `nextCursor`. Default limit 20, maximum 50. |
+| `PATCH /notifications/{notificationId}` | Mark an existing, unexpired item as read. No body. |
+| `DELETE /notifications/{notificationId}` | Remove the caller's selected item. No body. |
+
+`SafeRoad-Notifications` uses String partition key `userId` and String sort key `notificationId` equal to the report ID. Each item also contains String fields `reportId`, `reportType`, `category` and `createdAt` (UTC save time), Boolean `isRead` and Number `expiresAt` (Unix seconds). Expiry is the **original report submission plus 168 hours**, rounded down to whole seconds. The application excludes expired items even while DynamoDB TTL deletion is pending.
+
+The handler strongly reads the report, validates approval, verification, recency, category, incident time and coordinates, then checks the same fields in a transaction with the conditional insert. Saved history can outlast a moderation change. It records eligibility at save time and does not establish proximity or current conditions.
+
+### 9C · Saving, reading and deleting
+
+Only **Save Notification** creates an item. Linking a report to an account can indirectly reveal approximate location. Nearby GPS coordinates and calculated distances stay in browser memory. Notification requests contain neither, and history omits location labels, descriptions, contacts and reporter identities. Separately, the Phase 8 reporting forms can submit a deliberately selected incident pin.
+
+The Dashboard shows unread counts. Safety Notifications sorts loaded items by save time, supports marking as read and asks before deletion. Refreshing, moving or re-enabling GPS cannot recreate a deleted item. An explicit save can recreate it while eligible. Account changes clear local history and cancel outstanding requests.
+
+The [history client](src/api/notifications.js) follows account-bound signed cursors through empty pages and deduplicates results. Each batch stops after ten pages of 50 candidates. Incomplete counts are labeled. Use **Load more notifications** to continue or retry failed pages. History can be refreshed manually to see changes made on another device.
+
+### Deployment order
+
+1. Verify the [table keys and TTL](docs/DYNAMODB.md) and follow the [Notifications deployment guide](backend/NOTIFICATIONS.md) for the ZIP, environment variables, dedicated role, invocation permissions, JWT authorizer and CORS. Keep `NOTIFICATIONS_CURSOR_KEY` exclusively on the server, distinct from the map cursor secret.
+2. Verify the target function and ZIP contents before each upload. Use `notifications.handler` and root file `notifications.mjs` only for `SafeRoad-Notifications`. Keep `SafeRoad-Reports-Function` on `reports.handler` with root file `reports.mjs`. Confirm its existing `POST /reports` and `GET /reports/me` integrations independently. See the [Reports runbook](backend/REPORTS.md).
+3. Test history with authorized accounts in a controlled environment. Check denial without authentication, account separation, duplicate saves, mark-read, deletion and cleanup. Verify that report submission and personal report history still work.
+4. Run the checks below with the Phase 8 frontend settings. When approved for a separate frontend rollout, upload the contents of `dist/` to the site's S3 root, preserving paths. Publish hashed assets including the worker before `index.html`. Refresh the cached entry point in CloudFront and check direct visits to the three signed-in routes.
+
+### Automated verification
+
+The Phase 9 review covers 26 frontend tests, 15 mocked integration tests and 47 backend tests. The notification integration test exercises the real client and handler with simulated Cognito, API Gateway and DynamoDB. Local Chrome checks use simulated GPS, map data and history responses. They cover permission recovery, shared map markers, unread counts, deletion confirmation, explicit re-saving and account switches.
+
+### Maintainer-reported live AWS status and cleanup
+
+The maintainer reported that the Notifications Lambda and API Gateway routes were deployed. Live Phase 9 test outcomes, restoration of the deployed Reports function and Phase 9 test-data cleanup have not been independently verified. The five deleted fictional records documented in Phase 8 belong to that earlier test run.
+
 ## Check and build
 
 Install backend dependencies with `npm ci --prefix backend` before running the suites. The integration tests use Node's experimental VM modules.
@@ -176,7 +224,7 @@ The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mman
 
 ## Planned behavior
 
-Planned nearby alerts will require explicit opt-in and administrator approval of the report. SOS will message only the user's chosen contacts. Hotspot summaries will describe historical reports in a given area and time range.
+Future work includes background notification delivery, SOS messaging to chosen contacts and historical hotspot summaries.
 
 ## Phase 5 DynamoDB infrastructure
 

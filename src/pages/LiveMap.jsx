@@ -6,7 +6,6 @@ import {
   Navigation,
   RotateCcw,
 } from 'lucide-react';
-import { useAuth } from '../auth/useAuth';
 import RecentReports from '../components/RecentReports';
 import { bindMapFocus } from '../maps/mapFocus';
 import PlaceSearch from '../components/PlaceSearch';
@@ -38,7 +37,6 @@ const mapMessages = {
 };
 
 function LiveMap() {
-  const { user } = useAuth();
   const fullscreenContainer = useRef(null);
   const mapContainer = useRef(null);
   const mapSession = useRef(null);
@@ -330,7 +328,7 @@ function LiveMap() {
             </div>
           </section>
 
-          <RecentReports key={user?.id} accountId={user?.id} mapReady={mapReady}
+          <RecentReports mapReady={mapReady}
             mapSession={mapSession} onSelect={() => {
               locationRequest.current = null;
               setLocating(false);

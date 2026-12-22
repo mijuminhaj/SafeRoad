@@ -1,0 +1,112 @@
+.nearby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 22px 0;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #27506a;
+  border-radius: 16px;
+  background: #102b49;
+  color: #eaf4ff;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.map-sidebar .nearby {
+  padding: 18px 0 0;
+  margin-bottom: 0;
+  border: 0;
+  border-top: 1px solid #305070;
+  border-radius: 0;
+  font-size: 13px;
+}
+
+.nearby h2, .nearby-options, .nearby label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.nearby h2 {
+  font-size: 19px;
+}
+
+.nearby svg, .nearby [role="status"] {
+  color: #45e6d5;
+}
+
+.nearby [role="status"]:empty {
+  display: none;
+}
+
+.nearby p, .nearby li {
+  color: #bcd0e4;
+}
+
+.nearby input {
+  accent-color: #00d5c0;
+  width: 18px;
+  height: 18px;
+}
+
+.nearby label {
+  gap: 7px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.nearby button, .nearby select {
+  padding: 8px 12px;
+  min-height: 42px;
+  border-radius: 9px;
+  background: #071426;
+  color: #eaf4ff;
+  border: 1px solid #327074;
+  cursor: pointer;
+}
+
+.nearby button:first-child {
+  background: #00d5c0;
+  color: #071426;
+  font-weight: 700;
+}
+
+.nearby button:hover {
+  border-color: white;
+}
+
+.nearby ul {
+  list-style: none;
+  max-height: min(320px, 40vh);
+  overflow-y: auto;
+}
+
+.nearby li {
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: #0b2038;
+  border-left: 4px solid;
+  border-radius: 6px;
+}
+
+.nearby strong {
+  display: block;
+  color: #fff;
+}
+
+.nearby .save-disclosure {
+  border-left: 3px solid #ffc857;
+  padding-left: 10px;
+}
+
+.nearby .save-notification {
+  display: block;
+  margin-top: 8px;
+  color: #45e6d5;
+}
+
+.nearby button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}

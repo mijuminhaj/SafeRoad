@@ -70,6 +70,77 @@
   line-height: 1.7;
 }
 
+.saved-history {
+  background: #102b49;
+  border: 1px solid #27506a;
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 24px);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.history-heading, .history-actions, .saved-history li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.history-heading h2 {
+  margin-right: auto;
+  font-size: 19px;
+}
+
+.history-heading span, .saved-history [role="status"] {
+  color: #45e6d5;
+}
+
+.saved-history [role="status"]:not(:empty) {
+  margin-top: 12px;
+}
+
+.saved-history ul {
+  max-height: 48vh;
+  overflow-y: auto;
+}
+
+.saved-history li {
+  justify-content: space-between;
+  margin: 12px 0;
+  padding: 14px;
+  border-left: 4px solid #45627a;
+  border-radius: 9px;
+  background: #0b2038;
+  color: #bcd0e4;
+}
+
+.saved-history .history-unread {
+  border-color: #00d5c0;
+}
+
+.saved-history strong {
+  color: #fff;
+}
+
+.saved-history button {
+  min-height: 42px;
+  padding: 8px 12px;
+  color: #45e6d5;
+  background: #071426;
+  border: 1px solid #327074;
+  border-radius: 9px;
+}
+
+.saved-history .history-delete {
+  color: #ffadb1;
+  border-color: #884553;
+}
+
+.saved-history button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Summary */
 .notification-summary {
   display: flex;

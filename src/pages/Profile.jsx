@@ -175,7 +175,7 @@ function ProfileForm({ user }) {
           </div>
           <div className="profile-preference-text">
             <h3 id="profile-nearby-alerts-label">Nearby Safety Alerts</h3>
-            <p id="profile-nearby-alerts-help">Save your preference for future nearby alerts. Notification delivery is pending.</p>
+            <p id="profile-nearby-alerts-help">These saved preferences are for future delivery. Enable in-app alerts and choose a separate radius on the Dashboard, Live Map or Notifications page.</p>
           </div>
           <label className="profile-switch">
             <input

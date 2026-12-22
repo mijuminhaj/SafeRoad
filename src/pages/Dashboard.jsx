@@ -1,6 +1,6 @@
 
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useOutletContext } from 'react-router-dom';
 
 import {
   ShieldCheck,
@@ -16,9 +16,11 @@ import {
 import { useAuth } from '../auth/useAuth';
 import { useAuthAction } from '../auth/useAuthAction';
 import DashboardReports from './DashboardReports';
+import NearbyAlerts from '../components/NearbyAlerts';
 import './Dashboard.css';
 
 function Dashboard() {
+  const { history } = useOutletContext();
   const { user, logout } = useAuth();
   const { busy, error, run } = useAuthAction();
   const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
@@ -50,6 +52,10 @@ function Dashboard() {
           <a href="#alerts">
             <Bell size={19} /> Safety Alerts
           </a>
+          <Link to="/notifications">
+            <Bell size={19} />
+            <span>Notifications<br /><small>{history.count}</small></span>
+          </Link>
           <Link to="/live-map">
             <MapPin size={19} /> Live Accident Map
           </Link>
@@ -148,7 +154,7 @@ function Dashboard() {
 <Link to="/notifications" className="quick-action-link">
   <Bell size={24} />
   <h3>Safety Notifications</h3>
-  <p>View nearby accident alerts and road safety updates.</p>
+  <p>{history.count} · View saved and nearby reports</p>
 </Link>
 
 
@@ -159,23 +165,8 @@ function Dashboard() {
           </div>
         </section>
 
+        <NearbyAlerts />
         <DashboardReports key={user.id} accountId={user.id} />
-
-        {/* Safety Alerts */}
-        <section className="dashboard-section" id="alerts">
-          <h2>Safety Alerts</h2>
-
-          <div className="safety-alert">
-            <AlertTriangle size={25} />
-            <div>
-              <h3>Stay Safe on the Road</h3>
-              <p>
-                Nearby verified accident and hazard alerts will
-                appear here.
-              </p>
-            </div>
-          </div>
-        </section>
 
       </main>
     </div>

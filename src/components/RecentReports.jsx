@@ -1,43 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { Clock } from 'lucide-react';
-import { loadMapReports } from '../api/mapReports';
-import { ReportAuthError } from '../api/reports';
+import NearbyAlerts from './NearbyAlerts';
 import { filterReports, incidentDetails, showIncidents, types } from '../maps/incidents';
 
 const filters = { ALL: 'All', ACCIDENT: 'Accidents', HAZARD: 'Road Hazards' };
-const loading = { reports: [], busy: true };
 
-export default function RecentReports({ accountId, mapReady, mapSession, onSelect }) {
-  const [result, setResult] = useState(loading);
-  const [attempt, setAttempt] = useState(0);
+export default function RecentReports({ mapReady, mapSession, onSelect }) {
+  const { result, refresh } = useOutletContext();
   const [filter, setFilter] = useState('ALL');
   const pins = useRef(null);
   const { reports, busy, updated, error, partial } = result;
   const visible = useMemo(() => filterReports(reports, filter), [reports, filter]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    // Defer until after StrictMode's initial setup/cleanup cycle.
-    const timer = setTimeout(async () => {
-      try {
-        if (!accountId) throw new ReportAuthError();
-        const page = await loadMapReports({ accountId, signal });
-        if (!signal.aborted) setResult({ ...page, updated: new Date() });
-      } catch (failure) {
-        if (!signal.aborted) setResult({
-          reports: [],
-          error: failure instanceof ReportAuthError
-            ? 'Could not verify access. Sign in again and retry.'
-            : 'Could not load reports. Check your connection and retry.',
-        });
-      }
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [accountId, attempt]);
 
   useLayoutEffect(() => {
     if (!mapReady || !mapSession.current) return;
@@ -47,12 +21,6 @@ export default function RecentReports({ accountId, mapReady, mapSession, onSelec
       pins.current = null;
     };
   }, [mapSession, mapReady, visible]);
-
-  function refresh() {
-    if (busy) return;
-    setResult(loading);
-    setAttempt(value => value + 1);
-  }
 
   return (
     <aside className="map-sidebar" aria-label="Recent Reports">
@@ -96,6 +64,7 @@ export default function RecentReports({ accountId, mapReady, mapSession, onSelec
           </button>
         ))}
       </div>
+      <NearbyAlerts onMap />
     </aside>
   );
 }

@@ -1,50 +1,12 @@
 
-import { Link } from 'react-router-dom';
-
-import {
-  ShieldCheck,
-  ArrowLeft,
-  Bell,
-  AlertTriangle,
-  MapPin,
-  Clock,
-  CheckCircle,
-  CloudRain
-} from 'lucide-react';
-
+import { Link, useOutletContext } from 'react-router-dom';
+import { types } from '../maps/incidents';
+import { ShieldCheck, ArrowLeft } from 'lucide-react';
+import NearbyAlerts from '../components/NearbyAlerts';
 import './Notifications.css';
 
 function Notifications() {
-
-  const notifications = [
-    {
-      id: 1,
-      type: 'accident',
-      title: 'Accident Reported Nearby',
-      message: 'A vehicle collision has been reported in Kozhikode.',
-      location: 'Kozhikode, Kerala',
-      time: '10 minutes ago',
-      status: 'Verified'
-    },
-    {
-      id: 2,
-      type: 'hazard',
-      title: 'Road Hazard Alert',
-      message: 'A pothole has been reported on the road ahead.',
-      location: 'Malappuram, Kerala',
-      time: '35 minutes ago',
-      status: 'Verified'
-    },
-    {
-      id: 3,
-      type: 'weather',
-      title: 'Weather Safety Notice',
-      message: 'Heavy rainfall may affect road visibility and driving conditions.',
-      location: 'Kerala',
-      time: '1 hour ago',
-      status: 'Weather Notice'
-    }
-  ];
+  const { history } = useOutletContext();
 
   return (
     <div className="notifications-page">
@@ -75,112 +37,51 @@ function Notifications() {
 
           <h1>Safety Notifications</h1>
 
-          <p>
-            Stay informed about nearby accidents,
-            road hazards and important safety updates.
-          </p>
-
+          <p>Saved reports expire seven days after the original submission. History does not confirm current road conditions.</p>
         </section>
-
-        {/* Summary */}
-        <section className="notification-summary">
-
-          <div className="notification-summary-icon">
-            <Bell size={27} />
+        <section className="saved-history" aria-label="Saved notification history">
+          <div className="history-heading">
+            <h2>Saved notifications</h2>
+            <span>{history.count}</span>
+            <button type="button" disabled={history.busy} onClick={history.refresh}>
+              {history.error || history.failed ? 'Retry history' : 'Refresh history'}
+            </button>
           </div>
-
-          <div>
-            <h2>{notifications.length} Notifications</h2>
-            <p>Recent safety updates in your area</p>
+          <div role="status">
+            {history.busy && 'Updating notifications…'}
+            {history.feedback}
+            {history.error && <p>{history.error}</p>}
+            {history.partial && <p>Incomplete history. Only loaded notifications are counted.
+              {history.failed && ' A page could not be loaded.'}
+              {history.skipped && ' Some data could not be verified.'}</p>}
+            {!history.busy && !history.error && !history.partial && !history.items.length &&
+              <p>No saved notifications. You can save a nearby report below.</p>}
           </div>
-
-        </section>
-
-        {/* Notification List */}
-        <section className="notification-list-section">
-
-          <h2>Recent Notifications</h2>
-
-          <div className="notification-list">
-
-            {notifications.map((notification) => (
-
-              <article
-                className="notification-card"
-                key={notification.id}
-              >
-
-                <div className={`notification-icon ${notification.type}`}>
-
-                  {notification.type === 'accident' && (
-                    <AlertTriangle size={25} />
-                  )}
-
-                  {notification.type === 'hazard' && (
-                    <MapPin size={25} />
-                  )}
-
-                  {notification.type === 'weather' && (
-                    <CloudRain size={25} />
-                  )}
-
+          <ul>
+            {history.items.map(item => (
+              <li key={item.notificationId} className={item.isRead ? 'history-read' : 'history-unread'}>
+                <div>
+                  <strong>{item.category}</strong>
+                  <p>{types[item.reportType].label} · {item.isRead ? 'Read' : 'Unread'}</p>
+                  <p>Saved <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></p>
                 </div>
-
-                <div className="notification-content">
-
-                  <div className="notification-title-row">
-
-                    <h3>{notification.title}</h3>
-
-                    <span className="notification-status">
-                      {notification.status}
-                    </span>
-
-                  </div>
-
-                  <p>{notification.message}</p>
-
-                  <div className="notification-meta">
-
-                    <span>
-                      <MapPin size={14} />
-                      {notification.location}
-                    </span>
-
-                    <span>
-                      <Clock size={14} />
-                      {notification.time}
-                    </span>
-
-                  </div>
-
+                <div className="history-actions">
+                  {!item.isRead && <button type="button" disabled={history.busy}
+                    onClick={() => history.markRead(item.notificationId)}>Mark as read</button>}
+                  <button type="button" disabled={history.busy} className="history-delete" onClick={() => {
+                    if (window.confirm('Delete the saved notification for ' + item.category + ' from your account?')) {
+                      history.remove(item.notificationId);
+                    }
+                  }}>Delete</button>
                 </div>
-
-                <CheckCircle
-                  className="notification-check"
-                  size={20}
-                />
-
-              </article>
-
+              </li>
             ))}
-
-          </div>
-
+          </ul>
+          {history.cursor && <button type="button" disabled={history.busy} onClick={history.more}>
+            {history.failed ? 'Retry next page' : 'Load more notifications'}
+          </button>}
         </section>
-
-        {/* Information */}
-        <div className="notifications-notice">
-
-          <ShieldCheck size={22} />
-
-          <p>
-            These are sample notifications for demonstration.
-            In the final system, nearby alerts will be generated
-            from verified reports and configured weather updates.
-          </p>
-
-        </div>
+        <NearbyAlerts />
 
       </main>
 

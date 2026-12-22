@@ -27,7 +27,7 @@ function getReportsUrl(path, cursor) {
 
 export class ReportAuthError extends Error {}
 
-export async function requestReports(method, path, { accountId, signal, cursor, limit }, body) {
+export async function requestReports(method, path, { accountId, signal, cursor, limit, acceptedStatuses }, body) {
   const url = getReportsUrl(path, cursor);
   if (limit !== undefined) url.searchParams.set('limit', limit);
   signal?.throwIfAborted();
@@ -64,7 +64,7 @@ export async function requestReports(method, path, { accountId, signal, cursor, 
       : 'Could not reach the SafeRoad Reports API. Check your connection and try again.');
   }
 
-  if (response.status !== (method === 'POST' ? 201 : 200)) {
+  if (!(acceptedStatuses ?? [method === 'POST' ? 201 : 200]).includes(response.status)) {
     if ([401, 403].includes(response.status)) throw new ReportAuthError(responseErrors[response.status]);
     throw new Error(responseErrors[response.status] ?? (method === 'POST'
       ? 'Could not confirm submission. Check My Reports before trying again.'

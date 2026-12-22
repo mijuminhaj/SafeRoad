@@ -33,7 +33,7 @@ All four tables have these tags.
 Manual CRUD testing passed on `SafeRoad-Reports`. The test created `TEST-REPORT-001` with status `PENDING`, retrieved it, updated it to `APPROVED`, and deleted it. The test used synthetic data only.
 
 - Phase 7 reporting and administrator review have a [maintainer-reported live verification and fictional test data cleanup record](../README.md#phase-7-verification).
-- Automatic TTL deletion is pending verification. The 30-day notification retention period is proposed, and backend generation of `expiresAt` is pending.
+- Automatic TTL deletion is pending verification. The Phase 9B handler enforces expiry on reads and mark-read requests.
 - PITR is disabled on all four tables during development, so point-in-time restores are unavailable.
 - The Phase 7 Reports Lambda implements submission and private history. The frontend uses both routes for report submission and dashboard history. See the [Reports backend contract](../backend/REPORTS.md) for the current schema, access patterns, and IAM.
 
@@ -45,7 +45,7 @@ The table and index keys above are deployed. The fields, value conventions, and 
 | --- | --- |
 | `SafeRoad-Reports` | `reportId`, `userId`, `status` (`PENDING`, `APPROVED`, or `REJECTED`), and `createdAt` (Strings). Phase 7 stores `reportType` (`ACCIDENT` or `HAZARD`), `category`, `incidentDate`, `incidentTime`, `description` (Strings), `verified` (Boolean), and `location` (Map with a label, a numeric coordinate pair, or both). Hazard items include `severity` (String). Phase 7B moderation records `reviewedBy` and `reviewedAt` (Strings). |
 | `SafeRoad-UserProfiles` | `userId` (String), `nearbyAlertsEnabled` (Boolean, default `false`), an optional `alertArea` (Map), `emergencyContacts` (List of Maps containing a name and contact number), and `updatedAt` (String). Cognito remains the source for account name and email. |
-| `SafeRoad-Notifications` | `userId` and `notificationId` (Strings), `reportId` (String for incident alerts), `title`, `message`, and `createdAt` (Strings), `isRead` (Boolean), and `expiresAt` (Number). |
+| `SafeRoad-Notifications` | `userId`, `notificationId`, `reportId`, `reportType`, `category` and `createdAt` (Strings), `isRead` (Boolean), and `expiresAt` (Number). |
 | `SafeRoad-SOS` | `userId` and `sosId` (Strings), `createdAt` and `deliveryStatus` (Strings), and `location` (Map with Number coordinates when supplied by the user). The SOS record would store only the details needed to handle the request and track delivery. |
 
 ## Proposed access patterns
@@ -60,14 +60,14 @@ The table and index keys above are deployed. The fields, value conventions, and 
 | List or read notifications | Query the caller's `userId` partition and exclude expired items. Use `userId` plus `notificationId` for a single item or to mark it as read. |
 | Create or read a user's SOS record | Use `userId` plus `sosId` to write or retrieve one record. Query the caller's `userId` partition for their history. |
 
-Paginate query results. Notifications and SOS are sorted by their respective ID sort keys. A chronological listing would require time-sortable IDs or another index. The Reports indexes support date ranges by status or reporter. Geographic filtering would occur in the backend because these indexes have no geographic key. [AWS DynamoDB GSI documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
+Paginate query results. Notifications and SOS are sorted by their respective ID sort keys. A chronological listing would require time-sortable IDs or another index. The Reports indexes support date ranges by status or reporter. Phase 9A filters nearby incidents in browser memory. [AWS DynamoDB GSI documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
 
 ## Proposed backend authorization and privacy
 
 - **Identity and ownership.** The API must validate the Cognito access token's signature, issuer, app client, token use, and expiration on protected requests. Derive `userId` from the verified `sub` claim. Enforce ownership on private report reads and on profile, notification, and SOS operations. [AWS Cognito token verification guide](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html) · [Cognito access-token claims](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html)
 - **Admin-only report verification.** Only a caller whose verified `cognito:groups` claim contains the exact `Admins` group may approve or reject a report. The backend sets the initial status to `PENDING` and records the reviewer's `sub` and review time on moderation. The admin read projection includes incident location and description for review, masks common contact details in free text, and excludes the report owner and reviewer identities. [Cognito access-token claims](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html)
 - **Approved-only public map data.** Use the GSI to find candidates and confirm their current status with strongly consistent base-table reads, since GSI updates can lag. Allowlist map fields such as incident type, time, and public location. Keep reporter identifiers, contact information, private descriptions, and moderation metadata out of the response. [AWS DynamoDB GSI documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
-- **Opt-in notifications.** Create nearby accident alerts only for approved reports and users who explicitly opted in and whose selected area matches the incident. The proposed retention is 30 days from creation. The backend would set `expiresAt` to the creation time in Unix seconds plus `2,592,000` and suppress expired items from reads while DynamoDB deletion is pending. [AWS TTL timestamp guide](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/time-to-live-ttl-before-you-start.html) · [AWS guide to expired items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ttl-expired-items.html)
+- **Notification history.** The [Phase 9B handler](../backend/NOTIFICATIONS.md) saves eligible reports on authenticated request. Proximity and opt-in are handled in the browser. History expires seven days after report submission, rounded down to whole seconds. Expired records are excluded while DynamoDB TTL deletion is pending.
 - **SOS privacy.** Scope SOS records to the owner. Limit location sharing to the user's chosen emergency contacts for the requested alert. Keep contact details and precise SOS locations out of public map data and routine logs.
 
 ## Proposed backend IAM requirements

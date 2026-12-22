@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import NearbyLayout from './components/NearbyLayout';
 
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
@@ -69,14 +70,16 @@ function App() {
           <Route path="/verify-email" element={<VerifyEmail />} />
         </Route>
         <Route element={<RequireAuth />}>
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route element={<NearbyLayout />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/live-map" element={<LiveMap />} />
+            <Route path="/notifications" element={<Notifications />} />
+          </Route>
           <Route path="/report-accident" element={<ReportAccident />} />
           <Route path="/report-hazard" element={<ReportHazard />} />
-          <Route path="/live-map" element={<LiveMap />} />
           <Route path="/emergency-sos" element={<EmergencySOS />} />
           <Route path="/analytics" element={<AnalyticsDashboard />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/notifications" element={<Notifications />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminDashboard />} />
           </Route>
