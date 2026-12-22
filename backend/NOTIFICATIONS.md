@@ -2,6 +2,10 @@
 
 This standalone Lambda saves a signed-in user's incident history on explicit request. Phase 9A calculates proximity in the browser. The server has no evidence of the user's location, distance or opt-in settings. A saved notification records that a report was eligible at save time. It can remain in history after moderation changes. Treat it as historical information, never as evidence of current conditions or an emergency warning. The Phase 9C frontend provides history controls. The Lambda does not push notifications or automatically create them.
 
+## Deployed configuration
+
+The [December 22, 2026 maintainer verification record](../README.md#phase-9-maintainer-confirmed-live-verification) identifies the existing role as `SafeRoad-Notifications-ExecutionRolee` (including both final e characters), API Gateway integration `woe0bpl` and JWT authorizer `r7jfe3`. For updates, verify the target is `SafeRoad-Notifications` with `notifications.handler` before uploading. The Reports function uses a separate ZIP, handler and role.
+
 ## API contract
 
 All routes require `Authorization: Bearer <Cognito access token>`. The API Gateway HTTP API JWT authorizer verifies the signature and issuer. The Lambda checks the issuer, app client, access token use, expiry and subject in the authorizer claims. Only the subject determines the partition key. Never pass a user ID in the request. Responses are JSON with `Cache-Control: no-store`.

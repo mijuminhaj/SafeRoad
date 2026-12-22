@@ -201,9 +201,39 @@ The [history client](src/api/notifications.js) follows account-bound signed curs
 
 The Phase 9 review covers 26 frontend tests, 15 mocked integration tests and 47 backend tests. The notification integration test exercises the real client and handler with simulated Cognito, API Gateway and DynamoDB. Local Chrome checks use simulated GPS, map data and history responses. They cover permission recovery, shared map markers, unread counts, deletion confirmation, explicit re-saving and account switches.
 
-### Maintainer-reported live AWS status and cleanup
+### Phase 9 maintainer-confirmed live verification
 
-The maintainer reported that the Notifications Lambda and API Gateway routes were deployed. Live Phase 9 test outcomes, restoration of the deployed Reports function and Phase 9 test-data cleanup have not been independently verified. The five deleted fictional records documented in Phase 8 belong to that earlier test run.
+On **December 22, 2026**, the SafeRoad maintainer performed the following manual checks against live AWS resources and confirmed the cleanup. These results are separate from the automated suites above. Codex did not independently execute the live checks.
+
+#### 9A · Nearby Alerts
+
+The maintainer granted browser GPS permission and confirmed that SafeRoad detected an approved Multi-Vehicle Accident under 100 metres away. They tested all four radii (1, 5, 10 and 20 km), both incident filters, enabling and disabling alerts, and navigation between Dashboard, Live Map and Safety Notifications.
+
+#### 9B · AWS backend
+
+| Component | Maintainer-confirmed result |
+| --- | --- |
+| DynamoDB | `SafeRoad-Notifications` was `ACTIVE` with String partition key `userId`, String sort key `notificationId` and TTL enabled on `expiresAt`. |
+| Lambda | `SafeRoad-Notifications` ran Node.js 22.x with `notifications.handler`. The CloudWatch log group was created. The deployed IAM role is `SafeRoad-Notifications-ExecutionRolee` (the final double e is intentional). |
+| Direct invocation | An unauthenticated event returned 401. An event with simulated authenticated claims returned 200 and empty history. |
+| API Gateway | Integration `woe0bpl` used payload format 2.0. All four notification routes used JWT authorizer `r7jfe3` and had verified Lambda invocation permissions. The maintainer checked all 11 API routes. Deployment `vch7mb` reported `DEPLOYED`. |
+| HTTP and CORS | Unauthenticated GET, POST, PATCH and DELETE notification requests each returned 401. The DELETE preflight returned 204 with the expected origin, allowed methods and authorization headers. |
+
+#### Reports Lambda recovery
+
+The Notifications ZIP was accidentally uploaded to `SafeRoad-Reports-Function`. The maintainer restored the original `reports.mjs` from Phase 8 commit `82919be` using `SafeRoad-Reports-Recovery.zip`. They confirmed runtime `nodejs22.x`, handler `reports.handler`, the retained `SafeRoad-Reports-ExecutionRole` and the three restored settings `REPORTS_TABLE`, `COGNITO_USER_POOL_ID` and `COGNITO_APP_CLIENT_ID`.
+
+The function state was `Active` and its last update status was `Successful`. In Chrome Developer Tools the maintainer observed HTTP 200 for authenticated `GET /reports/me` and HTTP 204 for the CORS preflight. They also submitted a new test incident successfully after recovery.
+
+#### 9C · Persistent history
+
+The maintainer saved an eligible nearby notification, checked the Dashboard unread count and confirmed history persisted after refresh and after signing out and back in. They marked the notification as read, refreshed and verified that the read state persisted. The frontend prevented duplicate saves and preserved the existing read state. They tested deletion cancellation, confirmed deletion and verified the item remained absent after refresh. They checked account isolation through the UI with two test accounts.
+
+#### Phase 9 cleanup and limits
+
+The maintainer deleted the saved test notifications and the fictional reports used for Nearby Alerts and Reports recovery. After refresh, the Live Map showed no fictional markers, Notification History showed no test notifications and the Dashboard showed no fictional nearby incidents.
+
+Direct cross-account API tampering, duplicate POST replay against the live backend, automatic DynamoDB TTL deletion and physical-device GPS accuracy remain unverified by these checks.
 
 ## Check and build
 

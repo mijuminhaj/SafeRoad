@@ -33,7 +33,7 @@ All four tables have these tags.
 Manual CRUD testing passed on `SafeRoad-Reports`. The test created `TEST-REPORT-001` with status `PENDING`, retrieved it, updated it to `APPROVED`, and deleted it. The test used synthetic data only.
 
 - Phase 7 reporting and administrator review have a [maintainer-reported live verification and fictional test data cleanup record](../README.md#phase-7-verification).
-- Automatic TTL deletion is pending verification. The Phase 9B handler enforces expiry on reads and mark-read requests.
+- On December 22, 2026, the maintainer [confirmed the Phase 9 table keys, TTL configuration and manual test-data cleanup](../README.md#phase-9-maintainer-confirmed-live-verification). Automatic TTL deletion remains unverified. The Phase 9B handler enforces expiry on reads and mark-read requests.
 - PITR is disabled on all four tables during development, so point-in-time restores are unavailable.
 - The Phase 7 Reports Lambda implements submission and private history. The frontend uses both routes for report submission and dashboard history. See the [Reports backend contract](../backend/REPORTS.md) for the current schema, access patterns, and IAM.
 
