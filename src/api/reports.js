@@ -66,9 +66,12 @@ export async function requestReports(method, path, { accountId, signal, cursor, 
 
   if (!(acceptedStatuses ?? [method === 'POST' ? 201 : 200]).includes(response.status)) {
     if ([401, 403].includes(response.status)) throw new ReportAuthError(responseErrors[response.status]);
-    throw new Error(responseErrors[response.status] ?? (method === 'POST'
+    const failure = new Error(responseErrors[response.status] ?? (method === 'POST'
       ? 'Could not confirm submission. Check My Reports before trying again.'
       : 'The SafeRoad Reports API is unavailable. Try again in a moment.'));
+    failure.status = response.status;
+    if (response.status === 429) failure.retryAfter = response.headers?.get?.('Retry-After');
+    throw failure;
   }
 
   try {

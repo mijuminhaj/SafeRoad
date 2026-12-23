@@ -20,6 +20,8 @@ Both global secondary indexes (GSIs) are on `SafeRoad-Reports`.
 
 The configured TTL attribute on `SafeRoad-Notifications` is `expiresAt`. DynamoDB expects a Number containing a Unix epoch timestamp in seconds. [AWS DynamoDB TTL documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)
 
+On December 23, 2026 the maintainer confirmed TTL enabled on numeric `expiresAt` (Unix seconds) for `SafeRoad-SOS`. Simulation history expires seven days after saving. The quota row expires 24 hours after the latest accepted save. Reads filter expired history and quota calculations discard old attempts independently of TTL. The maintainer deleted both controlled items and confirmed zero items remained. Automated tests simulate expiry. Actual TTL deletion remains unverified.
+
 All four tables have these tags.
 
 | Tag | Value |
@@ -46,7 +48,7 @@ The table and index keys above are deployed. The fields, value conventions, and 
 | `SafeRoad-Reports` | `reportId`, `userId`, `status` (`PENDING`, `APPROVED`, or `REJECTED`), and `createdAt` (Strings). Phase 7 stores `reportType` (`ACCIDENT` or `HAZARD`), `category`, `incidentDate`, `incidentTime`, `description` (Strings), `verified` (Boolean), and `location` (Map with a label, a numeric coordinate pair, or both). Hazard items include `severity` (String). Phase 7B moderation records `reviewedBy` and `reviewedAt` (Strings). |
 | `SafeRoad-UserProfiles` | `userId` (String), `nearbyAlertsEnabled` (Boolean, default `false`), an optional `alertArea` (Map), `emergencyContacts` (List of Maps containing a name and contact number), and `updatedAt` (String). Cognito remains the source for account name and email. |
 | `SafeRoad-Notifications` | `userId`, `notificationId`, `reportId`, `reportType`, `category` and `createdAt` (Strings), `isRead` (Boolean), and `expiresAt` (Number). |
-| `SafeRoad-SOS` | `userId` and `sosId` (Strings), `createdAt` and `deliveryStatus` (Strings), and `location` (Map with Number coordinates when supplied by the user). The SOS record would store only the details needed to handle the request and track delivery. |
+| `SafeRoad-SOS` | Simulation rows have String fields `userId`, `sosId` (`sim_<requestId>`), `requestId`, `createdAt`, `recipientMasked`, `deliveryMode` (SIMULATION) and `deliveryStatus` (SIMULATED), plus numeric `expiresAt`. A separate `rate` row stores the account key, a revision UUID, rolling acceptance times in milliseconds and numeric expiry. |
 
 ## Proposed access patterns
 
@@ -58,7 +60,7 @@ The table and index keys above are deployed. The fields, value conventions, and 
 | Read public map data | Query `StatusCreatedAtIndex` for `APPROVED` within the requested time window. Confirm current approval and return only public map fields. |
 | Read or update a profile | Use `GetItem` or `UpdateItem` by the caller's `userId`. |
 | List or read notifications | Query the caller's `userId` partition and exclude expired items. Use `userId` plus `notificationId` for a single item or to mark it as read. |
-| Create or read a user's SOS record | Use `userId` plus `sosId` to write or retrieve one record. Query the caller's `userId` partition for their history. |
+| Create or read a user's SOS simulation | A transaction conditionally inserts the simulation and replaces the account's quota row. Read by verified subject and simulation ID. Query only that subject and the `sim_` prefix with expiry filtering. |
 
 Paginate query results. Notifications and SOS are sorted by their respective ID sort keys. A chronological listing would require time-sortable IDs or another index. The Reports indexes support date ranges by status or reporter. Phase 9A filters nearby incidents in browser memory. [AWS DynamoDB GSI documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
 
@@ -68,7 +70,7 @@ Paginate query results. Notifications and SOS are sorted by their respective ID 
 - **Admin-only report verification.** Only a caller whose verified `cognito:groups` claim contains the exact `Admins` group may approve or reject a report. The backend sets the initial status to `PENDING` and records the reviewer's `sub` and review time on moderation. The admin read projection includes incident location and description for review, masks common contact details in free text, and excludes the report owner and reviewer identities. [Cognito access-token claims](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html)
 - **Approved-only public map data.** Use the GSI to find candidates and confirm their current status with strongly consistent base-table reads, since GSI updates can lag. Allowlist map fields such as incident type, time, and public location. Keep reporter identifiers, contact information, private descriptions, and moderation metadata out of the response. [AWS DynamoDB GSI documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
 - **Notification history.** The [Phase 9B handler](../backend/NOTIFICATIONS.md) saves eligible reports on authenticated request. Proximity and opt-in are handled in the browser. History expires seven days after report submission, rounded down to whole seconds. Expired records are excluded while DynamoDB TTL deletion is pending.
-- **SOS privacy.** Scope SOS records to the owner. Limit location sharing to the user's chosen emergency contacts for the requested alert. Keep contact details and precise SOS locations out of public map data and routine logs.
+- **SOS privacy.** The [Phase 10B simulation API](../backend/SOS.md) reads only the existing single `emergencyContact` profile field. Only a masked suffix is saved. Requests accept a UUID only. No coordinates, message content or full recipient numbers enter simulation records or logs. Only an explicit save after completion creates a history record. No messages are delivered.
 
 ## Proposed backend IAM requirements
 

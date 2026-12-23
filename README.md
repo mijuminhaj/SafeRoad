@@ -1,6 +1,6 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics and SOS use sample data or temporary page state. The SOS demo sends no messages.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses sample data. Emergency SOS supports local practice and optional private simulation history. It cannot send messages, make calls or dispatch assistance.
 
 ## Run locally
 
@@ -234,6 +234,34 @@ The maintainer saved an eligible nearby notification, checked the Dashboard unre
 The maintainer deleted the saved test notifications and the fictional reports used for Nearby Alerts and Reports recovery. After refresh, the Live Map showed no fictional markers, Notification History showed no test notifications and the Dashboard showed no fictional nearby incidents.
 
 Direct cross-account API tampering, duplicate POST replay against the live backend, automatic DynamoDB TTL deletion and physical-device GPS accuracy remain unverified by these checks.
+
+## Phase 10 · Emergency SOS practice and private history
+
+### 10A · Practice safely
+
+Open Emergency SOS from the authenticated Dashboard. Configure an emergency contact in Profile first. The page masks the number and offers an optional one-time GPS preview with accuracy and capture time. Location starts off. Remove it or continue without permission. The preview stays in memory and clears on completion, page hiding or leaving the screen.
+
+Hold for two seconds or use the accessible confirmation button. Cancel during the five-second countdown with Escape or the cancel button. Hiding the page, changing accounts, signing out or leaving cancels pending activation. **SafeRoad does not contact anyone, dispatch emergency services or guarantee assistance.**
+
+### 10B · Saving and reviewing practice
+
+Cancelled and unsaved practice creates no records. After completion, **Save to private history** sends only a UUID v4 requestId to POST /sos. Retry an uncertain save on that screen to reuse its ID. After leaving or restarting, check history first because the retry ID lives only in memory. GET /sos loads history and GET /sos/{sosId} retrieves details. Refresh restarts pagination. Load more continues from an account-bound signed cursor. The UI sorts loaded records by save time, with up to five pages per action.
+
+The existing authenticated client uses VITE_API_BASE_URL and a Cognito access token. The Lambda uses the verified subject as the partition key, reads the profile contact and stores only its masked suffix with simulation metadata. A conditional transaction saves the record and updates one account quota row. Default limits are one save per 60 seconds, three per rolling hour and ten per rolling day. Replaying an unexpired ID returns the original record without consuming another slot. Seven-day expiry is enforced even while TTL deletion is pending.
+
+See the [SOS deployment runbook](backend/SOS.md) for the Node.js 22 handler, server-only signing key, IAM policy and routes, and [DynamoDB schema](docs/DYNAMODB.md) for storage. Verify the authenticated routes and CORS before releasing the frontend. No additional browser secrets are needed.
+
+### Automated verification
+
+The local suites exercise activation and cancellation, GPS validation, payload restrictions, authorization, concurrency, rate limits, cursor validation and expiry. The integration test connects the client and handler with simulated authentication, API Gateway and DynamoDB, including a lost response and retry. Run the commands below to reproduce.
+
+### Maintainer-confirmed live AWS checks · December 23, 2026
+
+- The maintainer confirmed SafeRoad-SOS with expiresAt TTL enabled, SafeRoad-SOS-ExecutionRole configured and SafeRoad-SOS-Function running Node.js 22.x. All three routes were deployed to $default with Cognito JWT authorization. Unauthenticated requests returned 401 and CORS preflight returned 204.
+- Authenticated saving, history, record details and persistence passed. Cancelled and unsaved practice created no records. Two accounts showed separate histories in the UI.
+- The maintainer deleted both controlled test items and confirmed DynamoDB returned zero items after cleanup.
+
+These live results were supplied by the maintainer. Actual TTL deletion, direct cross-account API tampering, live duplicate replay and physical GPS accuracy remain independently unverified.
 
 ## Check and build
 
