@@ -1,6 +1,6 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses sample data. Emergency SOS supports local practice and optional private simulation history. It cannot send messages, make calls or dispatch assistance.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses sample data. Emergency SOS supports local practice, optional private simulation history and user-confirmed SMS and WhatsApp drafts. It cannot send messages, make calls or dispatch assistance.
 
 ## Run locally
 
@@ -235,7 +235,7 @@ The maintainer deleted the saved test notifications and the fictional reports us
 
 Direct cross-account API tampering, duplicate POST replay against the live backend, automatic DynamoDB TTL deletion and physical-device GPS accuracy remain unverified by these checks.
 
-## Phase 10 · Emergency SOS practice and private history
+## Phase 10 · Emergency SOS practice, private history and messaging
 
 ### 10A · Practice safely
 
@@ -248,6 +248,22 @@ Hold for two seconds or use the accessible confirmation button. Cancel during th
 Cancelled and unsaved practice creates no records. After completion, **Save to private history** sends only a UUID v4 requestId to POST /sos. Retry an uncertain save on that screen to reuse its ID. After leaving or restarting, check history first because the retry ID lives only in memory. GET /sos loads history and GET /sos/{sosId} retrieves details. Refresh restarts pagination. Load more continues from an account-bound signed cursor. The UI sorts loaded records by save time, with up to five pages per action.
 
 The existing authenticated client uses VITE_API_BASE_URL and a Cognito access token. The Lambda uses the verified subject as the partition key, reads the profile contact and stores only its masked suffix with simulation metadata. A conditional transaction saves the record and updates one account quota row. Default limits are one save per 60 seconds, three per rolling hour and ten per rolling day. Replaying an unexpired ID returns the original record without consuming another slot. Seven-day expiry is enforced even while TTL deletion is pending.
+
+### 10C · Contact messaging
+
+Choose Send via SMS or Send via WhatsApp to leave practice. GPS starts off again. Include GPS only if you want the draft to contain a Google Maps link. Review the masked recipient and text, hold for two seconds or use confirmation, then wait five seconds. Only the final confirmation requests an external composer. Check the recipient and text again in the app before sending manually.
+
+The SMS handler or WhatsApp website receives the number and draft, including any location link, even if you discard it. External apps and browser history may retain this information. SafeRoad saves no draft history and cannot detect app availability or verify delivery. If no draft appears, contact the person directly.
+
+**Maintainer-confirmed Phase 10C testing**
+
+- SMS and WhatsApp message preparation passed.
+- GPS preview and removal passed.
+- Accidental activation prevention passed.
+- Cancellation and privacy when switching modes passed.
+- No unwanted simulation records were created.
+
+Physical-device SMS and WhatsApp composer compatibility remains unverified. Automated composer tests use mocks and send no messages.
 
 See the [SOS deployment runbook](backend/SOS.md) for the Node.js 22 handler, server-only signing key, IAM policy and routes, and [DynamoDB schema](docs/DYNAMODB.md) for storage. Verify the authenticated routes and CORS before releasing the frontend. No additional browser secrets are needed.
 
@@ -282,7 +298,7 @@ The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mman
 
 ## Planned behavior
 
-Future work includes background notification delivery, SOS messaging to chosen contacts and historical hotspot summaries.
+Future work includes background notification delivery and historical hotspot summaries.
 
 ## Phase 5 DynamoDB infrastructure
 
