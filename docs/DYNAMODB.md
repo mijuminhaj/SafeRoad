@@ -77,3 +77,13 @@ Paginate query results. Notifications and SOS are sorted by their respective ID 
 Use Lambda execution roles scoped to each backend function's required DynamoDB actions and the specific table ARNs in `us-east-1`. Grant `dynamodb:Query` on the exact Reports index ARNs only to functions that query those indexes. For example, the map function needs `Query` on `StatusCreatedAtIndex` and `GetItem` on `SafeRoad-Reports`. The [Phase 7B moderation function](../backend/ADMIN-REPORTS.md#execution-role) queries only `StatusCreatedAtIndex` and updates only the moderation fields on `SafeRoad-Reports`. Keep broad scans, wildcard grants, and infrastructure administration outside runtime roles. [AWS guide to table and index IAM policies](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/iam-policy-specific-table-indexes.html) · [DynamoDB IAM action and resource reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_dynamodb.html)
 
 Keep DynamoDB permissions and AWS credentials on the backend. IAM scopes what each function can do. The API must still enforce end-user ownership and admin authorization using the verified Cognito claims.
+
+## Phase 11 analytics read path
+
+The [analytics Lambda](../backend/ANALYTICS.md) queries the existing StatusCreatedAtIndex by APPROVED and UTC submission timestamp. It rechecks projected rows with consistent BatchGetItem reads. It deduplicates report IDs and bounds combined reads across the selected submission range and previous completed UTC month. It uses no scan, new table, new index or writes. The GSI can lag recent changes. Private contributor IDs and coordinates are projected only for the fixed month and remain internal to aggregation.
+
+### Maintainer-confirmed live AWS checks · December 24, 2026
+
+The maintainer tested one accident and one road hazard in SafeRoad-Reports. Pending submissions were excluded from analytics. The approved report checks passed, and the maintainer deleted both test records. Cleanup was separate from the read-only analytics handler.
+
+The hotspot thresholds and privacy behavior were tested with mocked records. One live accident and one hazard cannot verify a cell requiring five eligible accidents from three distinct accounts.

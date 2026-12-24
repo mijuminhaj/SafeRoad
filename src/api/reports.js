@@ -27,8 +27,9 @@ function getReportsUrl(path, cursor) {
 
 export class ReportAuthError extends Error {}
 
-export async function requestReports(method, path, { accountId, signal, cursor, limit, acceptedStatuses }, body) {
+export async function requestReports(method, path, { accountId, signal, cursor, limit, query, acceptedStatuses }, body) {
   const url = getReportsUrl(path, cursor);
+  if (query) for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
   if (limit !== undefined) url.searchParams.set('limit', limit);
   signal?.throwIfAborted();
 

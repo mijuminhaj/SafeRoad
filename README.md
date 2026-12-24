@@ -1,6 +1,6 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses sample data. Emergency SOS supports local practice, optional private simulation history and user-confirmed SMS and WhatsApp drafts. It cannot send messages, make calls or dispatch assistance.
+SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses authenticated aggregates from GET /analytics. Emergency SOS supports local practice, optional private simulation history and user-confirmed SMS and WhatsApp drafts. It cannot send messages, make calls or dispatch assistance.
 
 ## Run locally
 
@@ -263,7 +263,7 @@ The SMS handler or WhatsApp website receives the number and draft, including any
 - Cancellation and privacy when switching modes passed.
 - No unwanted simulation records were created.
 
-Physical-device SMS and WhatsApp composer compatibility remains unverified. Automated composer tests use mocks and send no messages.
+The maintainer confirmed that WhatsApp location testing passed on an iPhone. Physical-device SMS compatibility and WhatsApp compatibility on other devices remain unverified. Automated composer tests use mocks and send no messages.
 
 See the [SOS deployment runbook](backend/SOS.md) for the Node.js 22 handler, server-only signing key, IAM policy and routes, and [DynamoDB schema](docs/DYNAMODB.md) for storage. Verify the authenticated routes and CORS before releasing the frontend. No additional browser secrets are needed.
 
@@ -296,9 +296,25 @@ Vite writes the production files to `dist/`, and preview serves that build local
 
 The production site is [https://dffr1mmanslff.cloudfront.net/](https://dffr1mmanslff.cloudfront.net/). Its CloudFront configuration must serve `index.html` for direct visits and refreshes on React routes while serving assets at their own paths. The app uses relative routes and calls Cognito directly, so it has no localhost authentication redirect or Hosted UI callback dependency.
 
+## Phase 11A–C · Road safety analytics and accident hotspots
+
+The dashboard uses the existing Cognito access token to retrieve aggregates of approved, verified submissions from the Reports table. Failed requests show a retry option. The dashboard never substitutes sample figures.
+
+Select 1–90 UTC submission days and group by day, Monday-based week or calendar month. Counts describe reports, which may include multiple submissions for a single event. Severity applies only to hazards. Partial counts omit trends and percentages.
+
+Historical accident hotspots always use the previous completed UTC calendar month, independent of the selected range. Each published grid cell covers approximately 2 km per side and requires five reports from three accounts. Up to ten cells appear as count bands with a map and text list. Any incomplete retrieval withholds hotspots. These summaries cannot predict accidents or establish road safety. External knowledge and repeated observations can still reveal information about sparse areas.
+
+See the [Phase 11 API, limits, privacy, packaging and deployment runbook](backend/ANALYTICS.md) and [execution policy](backend/analytics-policy.json). No new browser credentials are required.
+
+### Phase 11 verification · December 24, 2026
+
+**Live AWS checks confirmed by the maintainer.** The accident and road hazard tests passed. Analytics excluded pending reports and counted the approved test submissions. The maintainer deleted both test records after testing.
+
+**Local coverage.** All 138 automated tests passed, along with lint and the production build. Mocked hotspot tests covered the fixed reporting period, minimum report and contributor thresholds, count bands and suppression of incomplete results. The two live test records could not establish a qualifying hotspot. Live hotspot publication and map rendering remain unverified.
+
 ## Planned behavior
 
-Future work includes background notification delivery and historical hotspot summaries.
+Future work includes background notification delivery.
 
 ## Phase 5 DynamoDB infrastructure
 

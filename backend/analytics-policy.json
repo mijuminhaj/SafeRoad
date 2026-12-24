@@ -1,0 +1,69 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "QueryApprovedIndex",
+      "Effect": "Allow",
+      "Action": "dynamodb:Query",
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:<ACCOUNT_ID>:table/SafeRoad-Reports",
+        "arn:aws:dynamodb:us-east-1:<ACCOUNT_ID>:table/SafeRoad-Reports/index/StatusCreatedAtIndex"
+      ],
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "dynamodb:LeadingKeys": [
+            "APPROVED"
+          ],
+          "dynamodb:Attributes": [
+            "reportId",
+            "status",
+            "createdAt"
+          ]
+        },
+        "Null": {
+          "dynamodb:LeadingKeys": "false",
+          "dynamodb:Attributes": "false"
+        },
+        "StringEquals": {
+          "dynamodb:Select": "SPECIFIC_ATTRIBUTES"
+        }
+      }
+    },
+    {
+      "Sid": "ReadProjectedReports",
+      "Effect": "Allow",
+      "Action": "dynamodb:BatchGetItem",
+      "Resource": "arn:aws:dynamodb:us-east-1:<ACCOUNT_ID>:table/SafeRoad-Reports",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "dynamodb:Attributes": [
+            "reportId",
+            "status",
+            "createdAt",
+            "verified",
+            "category",
+            "severity",
+            "reportType",
+            "location",
+            "userId"
+          ]
+        },
+        "Null": {
+          "dynamodb:Attributes": "false"
+        },
+        "StringEquals": {
+          "dynamodb:Select": "SPECIFIC_ATTRIBUTES"
+        }
+      }
+    },
+    {
+      "Sid": "WriteFunctionLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:us-east-1:<ACCOUNT_ID>:log-group:/aws/lambda/SafeRoad-Analytics-Function:log-stream:*"
+    }
+  ]
+}
