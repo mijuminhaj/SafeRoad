@@ -283,7 +283,7 @@ These live results were supplied by the maintainer. Actual TTL deletion, direct 
 
 The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (138 tests total), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
 
-The `Deploy frontend` workflow is manual only. It can deploy only when dispatched from `main`, and it serializes production deployments. Before enabling it, add these repository Actions secrets:
+The `Deploy frontend` workflow is manual only. It can deploy only when dispatched from `main`, and it serializes production deployments. Before enabling it, add these six repository Actions variables:
 
 - `VITE_COGNITO_REGION`
 - `VITE_COGNITO_USER_POOL_ID`
@@ -291,17 +291,16 @@ The `Deploy frontend` workflow is manual only. It can deploy only when dispatche
 - `VITE_COGNITO_ADMIN_GROUP`
 - `VITE_API_BASE_URL`
 - `VITE_LOCATION_REGION`
-- `VITE_LOCATION_API_KEY`
 
-These are the six existing frontend configuration values and the Location API key. `VITE_*` values are embedded in the browser bundle; GitHub Secrets protect their source at build time, not from visitors to the deployed site. In particular, restrict the Location key to the required operations and production web origin, and rotate any key that has been exposed.
+Also add `VITE_LOCATION_API_KEY` as a repository Actions secret. All `VITE_*` values are embedded in the browser bundle, so the Location key's GitHub Secrets storage does not conceal it from visitors to the deployed site. Restrict it to the required operations and production web origin, and rotate any key that has been exposed.
 
 The deployment assumes the repository's branch-bound GitHub OIDC trust for `arn:aws:iam::560512680771:role/SafeRoad-GitHub-DeploymentRole` is already configured. The workflow requests `id-token: write` only in its deployment job, uses `us-east-1`, and does not use permanent AWS access keys or a GitHub environment. It writes the built site to `saferoad-frontend-minhaj-2026` and serves `https://dffr1mmanslff.cloudfront.net/`. It does not delete S3 objects. The role must allow the required S3 object uploads and reads for verification, plus CloudFront invalidation creation and status reads.
 
 ### Manual deployment and verification
 
-1. Confirm the required repository secrets are set and the latest `main` checks have passed.
+1. Confirm the six repository variables, the `VITE_LOCATION_API_KEY` secret, and the latest passing `main` checks.
 2. In GitHub, open **Actions → Deploy frontend → Run workflow**, select `main`, and start the run. No deployment runs on push or pull request.
-3. The workflow installs locked dependencies, runs all tests and lint, builds with the configured secrets, validates generated local asset references and MIME types, uploads and verifies assets before publishing `favicon.svg` and `index.html`, then creates a CloudFront invalidation and waits for completion.
+3. The workflow installs locked dependencies, runs all tests and lint, builds with the configured repository variables and Location API key secret, validates generated local asset references and MIME types, uploads and verifies assets before publishing `favicon.svg` and `index.html`, then creates a CloudFront invalidation and waits for completion.
 4. The final check requests the production HTML and every built file, requires successful responses and matching MIME types, compares response SHA-256 hashes to the generated files, and rejects JavaScript or other assets served as an HTML fallback.
 
 ### Rollback
