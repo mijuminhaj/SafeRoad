@@ -87,7 +87,7 @@ The JWT issuer is `https://cognito-idp.us-east-1.amazonaws.com/us-east-1_JDVac9W
 
 ### Update an existing Phase 7B deployment
 
-Update the existing Admin Reports Lambda execution role with the policy below, then rebuild and upload the Admin Reports ZIP and release the updated frontend. The query policy adds only `description` and `location` to the existing status-index projection allowlist. DynamoDB IAM evaluates `location` as a top-level attribute. The handler projects only its `label`, `latitude`, and `longitude` paths. The existing status index already projects all attributes. The existing API routes, authorizer, environment variables, report schema, and moderation write policy support this release. [DynamoDB attribute condition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html) · [DynamoDB GSI projections](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
+Update the existing Admin Reports Lambda execution role with the policy below, then rebuild and upload the Admin Reports ZIP and release the updated frontend. The query policy includes the review fields, `description`, `location`, and sanitized photo metadata. DynamoDB IAM evaluates `location` and `photo` as top-level attributes. The handler projects only location subfields and photo metadata; it does not expose S3 object keys or image bytes. The existing status index already projects all attributes. [DynamoDB attribute condition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/specifying-conditions.html) · [DynamoDB GSI projections](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
 
 ### Execution role
 
@@ -107,7 +107,7 @@ Use a dedicated role trusted by `lambda.amazonaws.com`. Pre-create `/aws/lambda/
           "dynamodb:Attributes": [
             "reportId", "reportType", "category", "incidentDate", "incidentTime",
             "severity", "status", "verified", "createdAt", "reviewedAt",
-            "description", "location"
+            "description", "location", "photo"
           ]
         },
         "StringEquals": { "dynamodb:Select": "SPECIFIC_ATTRIBUTES" }

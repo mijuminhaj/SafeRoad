@@ -47,12 +47,13 @@ flowchart LR
         end
     end
 
-    subgraph Data["DynamoDB data boundary"]
+    subgraph Data["Application data boundary"]
         ReportsTable[("SafeRoad-Reports")]
         ProfilesTable[("SafeRoad-UserProfiles")]
         NotificationsTable[("SafeRoad-Notifications")]
         SOSTable[("SafeRoad-SOS")]
         ReportsIndexes["Reports GSIs<br/>StatusCreatedAtIndex<br/>UserCreatedAtIndex"]
+        PhotoS3["Private Amazon S3<br/>Report photos<br/>30-day lifecycle"]
     end
 
     Location["Amazon Location Service<br/>Maps and SearchText"]
@@ -66,6 +67,8 @@ flowchart LR
     React -->|"Bearer-authenticated JSON API calls"| APIGW
 
     Reports --> ReportsTable
+    Reports -->|"Re-encoded JPEGs; generated keys"| PhotoS3
+    Reports -->|"Photo metadata only"| ReportsTable
     Admin --> ReportsTable
     Map --> ReportsTable
     Profile --> ProfilesTable
@@ -126,6 +129,14 @@ The repository documents four development tables:
 The Reports GSIs support status/time and account/time access patterns. DynamoDB TTL is configured or designed for notification and SOS expiry. Application code also filters expired records independently of asynchronous TTL cleanup.
 
 Sensitive values, including full emergency contact numbers and SOS GPS, must not enter protected history or logs. Report free text and location can contain personal information; the submission UI asks users to omit such details, and administrator responses apply common email/phone masking.
+
+### Private report photos
+
+The Reports Lambda accepts one bounded JPEG or PNG payload per accident or hazard report, validates and decodes it, then re-encodes it as JPEG to remove EXIF and other source metadata. It writes the processed image to a dedicated private S3 bucket under a server-generated key and stores only bounded photo metadata and the private object reference in DynamoDB. The object key is not returned to clients or public map responses.
+
+The authenticated `GET /reports/{reportId}/photo` route verifies the access token, reads the report owner, and issues a short-lived S3 URL only to that owner or a verified `Admins` account. The URL lifetime is capped at five minutes and cannot extend past the metadata expiry. The Lambda—not the browser—has S3 object permissions. The bucket is not a CloudFront origin and public access must remain blocked. A 30-day S3 lifecycle rule is configured; the application independently rejects expired metadata because lifecycle deletion is asynchronous.
+
+The maintainer confirmed successful accident and hazard photo uploads, photo retrieval, and administrator viewing; private S3 storage; an unsigned object URL returning Access Denied; cross-account dashboard isolation; a simulated non-owner Lambda request returning 404; correction of the Reports Lambda handler to `reports.handler`; and configuration of 30-day retention. These are maintainer-reported live checks, not independently repeated here. Actual lifecycle expiration and authenticated cross-account requests against the live photo API remain untested. The local suites mock AWS and do not establish those live properties. See [Report Photos](../backend/REPORT-PHOTOS.md#maintainer-confirmed-verification).
 
 ### Amazon Location Service
 
@@ -335,7 +346,8 @@ The repository does not contain an SNS, dashboard or alarm provisioning template
 | Cognito user pool and app client | Repository configuration and deployment docs | Maintainer-confirmed live flows for some phases; current settings still require verification |
 | API Gateway JWT routes | Backend runbooks | Some routes and policies were maintainer-confirmed; all routes should be rechecked |
 | DynamoDB tables and indexes | DynamoDB documentation | Tables, keys, TTL, and capacity were manually documented by the maintainer |
-| Lambda functions | Backend source and deployment runbooks | Several live deployments were confirmed; current function state requires verification |
+| Lambda functions | Backend source and deployment runbooks | The maintainer confirmed the Reports handler was corrected to `reports.handler`; current function state requires verification |
+| Private report photos | Photo validation, owner/Admin authorization, private object keys and metadata expiry are covered by source and mocked tests | Upload, retrieval, admin viewing, private storage, unsigned URL denial, cross-account dashboard isolation, simulated non-owner 404 and 30-day lifecycle configuration were maintainer-confirmed. Actual lifecycle expiration and authenticated cross-account API requests are untested |
 | GitHub OIDC deployment role | Deployment workflow and README | Trust and least-privilege live scope require manual verification |
 | CloudWatch dashboard/alarms/SNS/email | Maintainer-confirmed configuration is documented in [Monitoring and alarms](MONITORING.md); no provisioning templates are stored | Dashboard, SNS subscription and alarm states are confirmed. Alarm-triggered email delivery remains untested |
 | Automated emergency dispatch | None; explicitly outside implementation | Not applicable |

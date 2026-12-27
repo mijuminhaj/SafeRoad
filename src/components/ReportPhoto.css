@@ -1,0 +1,21 @@
+.report-photo-view {
+  max-width: 360px;
+  margin-top: 14px;
+}
+
+.report-photo-view img {
+  width: 100%;
+  max-height: 260px;
+  border: 1px solid rgba(0, 213, 192, 0.22);
+  border-radius: 10px;
+  object-fit: contain;
+  background: #071426;
+}
+
+.report-photo-view figcaption,
+.report-photo-status {
+  margin-top: 8px;
+  color: #A9BCD2;
+  font-size: 12px;
+  line-height: 1.5;
+}

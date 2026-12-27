@@ -38,6 +38,7 @@ SafeRoad does not automatically dispatch emergency services, send SMS or WhatsAp
 - [DynamoDB infrastructure](docs/DYNAMODB.md) - deployed development tables, keys, indexes and TTL.
 - [Backend overview](backend/README.md) - profile and reporting backend setup.
 - [Reports API](backend/REPORTS.md)
+- [Report photo attachments](backend/REPORT-PHOTOS.md)
 - [Admin Reports API](backend/ADMIN-REPORTS.md)
 - [Map Reports API](backend/MAP-REPORTS.md)
 - [Notifications API](backend/NOTIFICATIONS.md)
@@ -125,17 +126,19 @@ node --experimental-vm-modules --test tests/profile-api.test.mjs
 
 ## Reports API (Phase 7)
 
-The accident and hazard forms submit through `POST /reports`. The dashboard loads private history through `GET /reports/me` using the same `VITE_API_BASE_URL` and Cognito access token as Profile. It follows all API cursors before showing totals and displays 20 reports at a time with **Show More**. Reports start as **Pending**. Photo uploads are pending.
+The accident and hazard forms submit through `POST /reports`. The dashboard loads private history through `GET /reports/me` using the same `VITE_API_BASE_URL` and Cognito access token as Profile. It follows all API cursors before showing totals and displays 20 reports at a time with **Show More**. Reports start as **Pending**. Each report can optionally include one JPEG or PNG photo. Text-only reports remain supported.
 
-See the [Reports backend documentation](backend/REPORTS.md) for validation, pagination, IAM permissions and separate Lambda packaging instructions.
+See the [Reports backend documentation](backend/REPORTS.md) for validation and pagination, [Report Photo implementation](backend/REPORT-PHOTOS.md) for private S3 storage and IAM, and [separate Lambda packaging instructions](backend/REPORTS.md#separate-zip-packaging).
 
 ### Test Reports locally
 
 1. Set `VITE_API_BASE_URL=https://eizgqkl8a9.execute-api.us-east-1.amazonaws.com` in `.env.local`, run `npm run dev`, and sign in with an authorized test account. The configured API needs both Reports routes and browser CORS for the Vite origin.
-2. From the dashboard, submit a test accident and hazard using a location, incident date and time, and description. Select a severity for the hazard. Confirm that photo selection is disabled, repeated clicks during submission send one request, and confirmation shows **Pending**.
+2. From the dashboard, submit a text-only test accident and hazard using a location, incident date and time, and description. Then submit one synthetic JPEG and one synthetic PNG. Confirm that preview, compression, removal and upload feedback work, repeated clicks send one request, and confirmation shows **Pending**.
 3. Select **View My Reports** and confirm both records and the total and pending counts. Use **Refresh** if a new record takes a moment to appear. With an account that already has more than 20 reports, use **Show More** and confirm the initial totals already include those records.
 4. Try a whitespace-only description, then go offline and try submitting valid values. Confirm that the form shows an error and keeps the entries. After reconnecting, check history before retrying a submission whose outcome was unclear. On the dashboard, confirm that a failed load offers **Retry**.
 5. Sign in with a different authorized account and confirm it sees only its own reports. An account with no reports should show an empty history and zero counts.
+
+When uploading a photo, avoid faces, licence plates, bystanders, residential details and sensitive documents. SafeRoad compresses the image to JPEG and removes EXIF metadata, but the user should inspect the preview before submission. Images are private to the report owner and verified administrators and are retained for up to 30 days.
 
 Local submissions create records in the configured backend. To exercise both API clients with mocked authentication, HTTP transport and DynamoDB, run these commands from the repository root.
 
@@ -325,7 +328,7 @@ These live results were supplied by the maintainer. Actual TTL deletion, direct 
 
 ## GitHub Actions and frontend deployment
 
-The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (140 tests total: 47 frontend, 21 API integration and 72 backend), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
+The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (145 tests total: 48 frontend, 21 API integration and 76 backend), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
 
 The `Deploy frontend` workflow runs on pushes to `main` and can also be dispatched manually from `main`. It has no pull-request trigger and serializes production deployments. Before enabling it, add these six repository Actions variables:
 
@@ -359,15 +362,25 @@ Identify the last known-good frontend revision and revert the faulty frontend ch
 
 The Phase 12C frontend includes a responsive catch-all 404 page with the existing dark navy and teal SafeRoad design and a Return to Home link. Automated routing tests confirm that valid public, authenticated and administrator routes remain intact.
 
-Current automated verification covers 140 passing tests:
-
-- 47 frontend tests, including the 404 and catch-all routing checks.
-- 21 API integration tests.
-- 72 backend tests.
-- Frontend lint passes.
-- The production Vite build passes.
+The Phase 12C release passed 140 automated tests, lint, and the production build. The current Phase 12D verification is recorded below.
 
 The maintainer also confirmed the Phase 12C monitoring configuration in `us-east-1`, including the SNS topic and subscription, three CloudWatch alarms, and the monitoring dashboard. Alarm state and historical dashboard metrics passed manual checks. Actual alarm-triggered email delivery has not been tested. See [Monitoring and alarms](docs/MONITORING.md).
+
+## Phase 12D · Private report photo uploads
+
+Accident and hazard reports support one optional JPEG or PNG photo. The browser previews and compresses it to at most 1 MiB; the Reports Lambda decodes and re-encodes it as JPEG to remove EXIF metadata. Processed images are stored in a private S3 bucket. DynamoDB stores bounded metadata, and the authenticated photo endpoint returns a short-lived view URL only to the report owner or a verified Admin. Public map responses omit photo metadata and object keys. See the [photo deployment guide](backend/REPORT-PHOTOS.md) and [architecture](docs/ARCHITECTURE.md).
+
+When uploading, avoid faces, licence plates, bystanders, residential details and sensitive documents. Review the preview before submission. Photos are retained for up to 30 days; metadata expiration is enforced by the API, independently of asynchronous S3 lifecycle deletion.
+
+### Maintainer-confirmed live checks
+
+The maintainer reported that accident and hazard photo uploads, owner retrieval and administrator photo viewing succeeded. Private S3 storage was verified, and an unsigned S3 object URL returned **Access Denied**. Cross-account dashboard isolation passed, and a simulated non-owner invocation of the Lambda photo route returned **404**. The Reports Lambda handler was corrected to `reports.handler`, and a 30-day photo lifecycle rule was configured. These live results were confirmed by the maintainer and were not independently repeated for this release.
+
+Actual S3 lifecycle expiration has not been observed, and authenticated cross-account requests against the live photo API have not been tested. The mocked Lambda test for a non-owner is not a live API Gateway/account-isolation test. See the [photo guide's verification record](backend/REPORT-PHOTOS.md#maintainer-confirmed-verification) for the distinction between confirmed and untested checks.
+
+### Current automated verification
+
+All 145 automated tests passed: 48 frontend, 21 mocked API integration, and 76 backend tests. Lint and the production build passed, and both npm dependency audits reported zero vulnerabilities. The production build still reports the existing large MapLibre chunk warning. Secret-scan and `git diff --check` results are reported with the release outcome.
 
 ## Check and build
 
@@ -400,7 +413,7 @@ See the [Phase 11 API, limits, privacy, packaging and deployment runbook](backen
 
 **Live AWS checks confirmed by the maintainer.** The accident and road hazard tests passed. Analytics excluded pending reports and counted the approved test submissions. The maintainer deleted both test records after testing.
 
-**Local coverage.** All 140 automated tests passed, along with lint and the production build. Mocked hotspot tests covered the fixed reporting period, minimum report and contributor thresholds, count bands and suppression of incomplete results. The two live test records could not establish a qualifying hotspot. Live hotspot publication and map rendering remain unverified.
+**Local coverage.** At the time of the Phase 11 review, automated tests, lint and the production build passed. Mocked hotspot tests covered the fixed reporting period, minimum report and contributor thresholds, count bands and suppression of incomplete results. The two live test records could not establish a qualifying hotspot. Live hotspot publication and map rendering remain unverified. See the Phase 12D section for the current suite totals.
 
 ## Planned behavior
 

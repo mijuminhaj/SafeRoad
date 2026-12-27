@@ -8,7 +8,7 @@ Send a Cognito access token in `Authorization: Bearer <access-token>`. API Gatew
 
 ## POST /reports
 
-Send `Content-Type: application/json` with a UTF-8 JSON object up to 16 KiB. The endpoint accepts these fields.
+Send `Content-Type: application/json` with a UTF-8 JSON object. Text-only requests are limited to 16 KiB; photo requests can be up to 2 MiB total, with image data limited to 1 MiB. The endpoint accepts these fields.
 
 | Field | Accepted values |
 | --- | --- |
@@ -19,6 +19,7 @@ Send `Content-Type: application/json` with a UTF-8 JSON object up to 16 KiB. The
 | `incidentTime` | Required. A 24-hour time in `HH:mm` format. Date and time describe the incident as entered, with no time zone conversion. |
 | `description` | Required. Plain text of 1–2,000 characters. Line breaks and tabs are allowed. |
 | `severity` | Required for `HAZARD` and rejected for `ACCIDENT`. Use `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`. |
+| `photo` | Optional object with exactly one `data` field containing canonical base64 for a JPEG or PNG no larger than 1 MiB. The server re-encodes it as JPEG and removes metadata. |
 
 The handler trims and normalizes text, normalizes description line endings, and rejects unsupported control characters. Consumers should render descriptions and labels as text. The report form asks users to include only incident details and leave out personal information. The Admin Reports API provides a restricted review view with common contact details masked. Unknown fields, including nested location fields, are rejected. The server generates a UUID and UTC `createdAt`, derives ownership, and sets `status` to `PENDING` and `verified` to `false`. A conditional DynamoDB write protects existing records.
 
@@ -36,7 +37,9 @@ Example request body.
 }
 ```
 
-The response is `201 Created` with `{ "report": { ... } }`. The returned report includes its accepted incident fields, `reportId`, `createdAt`, `status`, and `verified`. Ownership and moderation metadata are omitted. The response format has no upload or attachment fields. Photo uploads, photo URLs, and multipart requests are unsupported.
+The response is `201 Created` with `{ "report": { ... } }`. The returned report includes its accepted incident fields, `reportId`, `createdAt`, `status`, `verified`, and sanitized photo metadata when present. Ownership, S3 object keys and image bytes are omitted.
+
+When a photo is submitted, the server performs strict JPEG/PNG decoding, dimension and size checks, re-encoding, private S3 upload and DynamoDB metadata creation. The processed JPEG is limited to 1 MiB and photo metadata expires after 30 days. Multipart requests remain unsupported.
 
 ## GET /reports/me
 
@@ -44,12 +47,21 @@ Get the authenticated caller's reports, newest first by `createdAt`, through `Us
 
 The response is `200 OK` with `{ "reports": [...], "nextCursor": "..." }`. Reports use the same response fields as POST. An empty page returns an empty array. Continue until `nextCursor` is `null`. Treat the cursor as opaque. It carries a continuation position for the current owner, and the handler derives the queried partition from the verified token on every request. GSI reads are eventually consistent, so a report can appear in history shortly after a successful submission. [AWS DynamoDB query pagination](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html) · [AWS Query API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_Query.html)
 
+## GET /reports/{reportId}/photo
+
+Require the access token. The report owner or a verified `Admins` account may retrieve photo metadata and a presigned S3 view URL.
+
+The URL is valid for five minutes. It points to a private JPEG object and does not expose the S3 object key to the response. Photo metadata and URLs are not included in public map responses.
+
+`410 Gone` is returned after the 30-day metadata expiry. Missing, foreign and expired photo records return no object key or image bytes.
+
 | Status | Meaning |
 | --- | --- |
 | `400` | Unsupported event format, invalid JSON, invalid fields, or invalid pagination parameters |
 | `401` | Missing, expired, or invalid authorization |
-| `404` | Route is unsupported by this handler |
-| `413` | Request body exceeds 16 KiB |
+| `404` | Route, report or photo is unavailable or belongs to another account |
+| `410` | Photo metadata has exceeded 30-day retention |
+| `413` | Text report exceeds 16 KiB, photo input exceeds 1 MiB, or payload exceeds 2 MiB |
 | `415` | POST requires `application/json` |
 | `500` | Configuration or storage operation failed |
 
@@ -65,6 +77,7 @@ Configure a separate Lambda using runtime `nodejs22.x` and handler `reports.hand
 | `REPORTS_TABLE` | `SafeRoad-Reports` |
 | `COGNITO_USER_POOL_ID` | `us-east-1_JDVac9W8J` |
 | `COGNITO_APP_CLIENT_ID` | `6kloifvg8ulab227gmp14hkuv7` |
+| `REPORT_PHOTOS_BUCKET` | Dedicated private photo bucket name |
 
 ### IAM permissions
 
@@ -75,8 +88,14 @@ Use a dedicated execution role trusted by `lambda.amazonaws.com`. Replace `<acco
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "PrivateReportPhotoObjects",
       "Effect": "Allow",
-      "Action": "dynamodb:PutItem",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<photo-bucket>/reports/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:GetItem"],
       "Resource": "arn:aws:dynamodb:us-east-1:<account-id>:table/SafeRoad-Reports"
     },
     {
@@ -91,7 +110,9 @@ Use a dedicated execution role trusted by `lambda.amazonaws.com`. Replace `<acco
 }
 ```
 
-If you pre-create the function's CloudWatch log group, grant `logs:CreateLogStream` and `logs:PutLogEvents` on `arn:aws:logs:us-east-1:<account-id>:log-group:/aws/lambda/<function-name>:log-stream:*`. Restrict the Lambda resource policy's `lambda:InvokeFunction` grant to `apigateway.amazonaws.com` and the two exact execute-api route ARNs for the intended stage: `arn:aws:execute-api:us-east-1:<account-id>:<api-id>/<stage>/POST/reports` and `arn:aws:execute-api:us-east-1:<account-id>:<api-id>/<stage>/GET/reports/me`. Keep direct public invocation disabled. The handler relies on API Gateway to supply verified authorizer claims. [DynamoDB IAM action and resource reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_dynamodb.html) · [Lambda CloudWatch permissions](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html)
+If you pre-create the function's CloudWatch log group, grant `logs:CreateLogStream` and `logs:PutLogEvents` on `arn:aws:logs:us-east-1:<account-id>:log-group:/aws/lambda/<function-name>:log-stream:*`. Restrict the Lambda resource policy's `lambda:InvokeFunction` grant to `apigateway.amazonaws.com` and the exact execute-api route ARNs for the intended stage: `POST /reports`, `GET /reports/me`, and `GET /reports/{reportId}/photo`. Keep direct public invocation disabled. The handler relies on API Gateway to supply verified authorizer claims. Deploy the dedicated bucket and S3 lifecycle separately as described in [Report Photos](REPORT-PHOTOS.md). [DynamoDB IAM action and resource reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_dynamodb.html) · [Lambda CloudWatch permissions](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html)
+
+`s3:GetObject` authorizes both GET and HEAD object requests; there is no separate `s3:HeadObject` IAM action.
 
 ## Separate ZIP packaging
 
@@ -121,4 +142,4 @@ Use the Reports ZIP with `reports.handler`. The archive excludes Profile source 
 
 From the root, run `npm ci --prefix backend` and `npm test --prefix backend`. The Reports suite uses mocked DynamoDB operations and requires no AWS credentials. See [Phase 7 verification](../README.md#phase-7-verification) for the maintainer-reported live AWS result and fictional test data cleanup.
 
-Photo uploads, public report reads, and caller-supplied idempotency keys are outside the Reports API. Retrying a submission after an ambiguous network failure can create another report.
+Photo replacement, public report reads, and caller-supplied idempotency keys are outside the Reports API. Retrying a submission after an ambiguous network failure can create another report.

@@ -115,7 +115,7 @@ test('queries the status index newest first with the full continuation key and a
         assert.equal(input.Select, 'SPECIFIC_ATTRIBUTES');
         assert.deepEqual(Object.values(input.ExpressionAttributeNames).sort(), [
           'category', 'createdAt', 'description', 'incidentDate', 'incidentTime', 'label',
-          'latitude', 'location', 'longitude', 'reportId', 'reportType', 'reviewedAt', 'severity', 'status', 'verified'
+          'latitude', 'location', 'longitude', 'photo', 'reportId', 'reportType', 'reviewedAt', 'severity', 'status', 'verified'
         ]);
         const paths = input.ProjectionExpression.split(', ');
         assert.deepEqual(paths.filter((path) => path.startsWith('#location')), [

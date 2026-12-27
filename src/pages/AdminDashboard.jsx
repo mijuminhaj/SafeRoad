@@ -7,6 +7,7 @@ import {
 import { useAuth } from '../auth/useAuth';
 import { adminReportStatuses, loadAdminReports, moderateAdminReport, summarizeAdminReports } from '../api/adminReports';
 import { severityLabels } from '../api/reportFields';
+import ReportPhoto from '../components/ReportPhoto';
 import './AdminDashboard.css';
 
 const pageSize = 20;
@@ -45,7 +46,7 @@ function IncidentDetails({ location, description }) {
   );
 }
 
-function ReportCard({ report, Icon, blocked, submitting, onModerate }) {
+function ReportCard({ report, Icon, blocked, submitting, onModerate, accountId }) {
   const { reportId, category, status, incidentDate, incidentTime, severity, createdAt, reviewedAt, verified } = report;
   return (
     <article className="admin-report-card">
@@ -63,6 +64,7 @@ function ReportCard({ report, Icon, blocked, submitting, onModerate }) {
           {createdAt && <p>Submitted <time dateTime={createdAt}>{createdAt}</time></p>}
           {reviewedAt && <p>Reviewed <time dateTime={reviewedAt}>{reviewedAt}</time></p>}
           <IncidentDetails location={report.location} description={report.description} />
+          <ReportPhoto reportId={report.reportId} accountId={accountId} metadata={report.photo} />
         </div>
       </div>
       <div className="admin-report-actions">
@@ -163,7 +165,7 @@ function AdminWorkspace({ user }) {
 
   function renderReport(report, Icon) {
     return <ReportCard key={report.reportId} report={report} Icon={Icon} blocked={conflicts.has(report.reportId)}
-      submitting={submitting} onModerate={handleModeration} />;
+      submitting={submitting} onModerate={handleModeration} accountId={accountId} />;
   }
 
   return (

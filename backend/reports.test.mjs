@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import sharp from 'sharp';
 import { createReportsHandler } from './reports.mjs';
 
 const env = {
@@ -296,4 +298,169 @@ test('requires payload 2.0, complete configuration, and the exact method and rou
   assert.equal((await handler({ ...event('GET'), routeKey: 'GET /reports' })).statusCode, 404);
   assert.equal((await handler({ ...event('GET'), routeKey: 'POST /reports' })).statusCode, 404);
   assert.equal(send.mock.callCount(), 0);
+});
+
+test('stores only a re-encoded private JPEG and metadata for an uploaded photo', async () => {
+  const png = await sharp({
+    create: { width: 320, height: 180, channels: 3, background: '#4f46e5' }
+  }).png().toBuffer();
+  const photoEnv = { ...env, REPORT_PHOTOS_BUCKET: 'test-private-report-photos' };
+  const dynamoSend = mock.fn(async () => ({}));
+  const s3Send = mock.fn(async () => ({}));
+  const s3 = { send: s3Send };
+  const handler = createReportsHandler({
+    env: photoEnv,
+    dynamo: { send: dynamoSend },
+    s3
+  });
+
+  const response = await handler(event('POST', JSON.stringify({
+    ...accident,
+    photo: { data: png.toString('base64') }
+  })));
+  assert.equal(response.statusCode, 201);
+  const report = bodyOf(response).report;
+  assert.equal(report.photo.contentType, 'image/jpeg');
+  assert.equal(report.photo.width, 320);
+  assert.equal(report.photo.height, 180);
+  assert.ok(report.photo.sizeBytes <= 1024 * 1024);
+  assert.equal(report.photo.objectKey, undefined);
+
+  assert.equal(dynamoSend.mock.callCount(), 1);
+  const put = dynamoSend.mock.calls[0].arguments[0];
+  assert.ok(put instanceof PutCommand);
+  assert.match(put.input.Item.photo.objectKey, /^reports\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/);
+  assert.equal(put.input.Item.photo.contentType, 'image/jpeg');
+  assert.equal(put.input.Item.photo.expiresAt,
+    Math.floor((Date.parse(put.input.Item.createdAt) + 30 * 24 * 60 * 60 * 1000) / 1000));
+
+  assert.equal(s3Send.mock.callCount(), 1);
+  const upload = s3Send.mock.calls[0].arguments[0];
+  assert.ok(upload instanceof PutObjectCommand);
+  assert.equal(upload.input.Bucket, photoEnv.REPORT_PHOTOS_BUCKET);
+  assert.equal(upload.input.ContentType, 'image/jpeg');
+  assert.equal(upload.input.ServerSideEncryption, 'AES256');
+  assert.equal(upload.input.CacheControl, 'private, no-store');
+});
+
+test('rejects invalid, oversized, or unsupported photo payloads before storage', async () => {
+  const photoEnv = { ...env, REPORT_PHOTOS_BUCKET: 'test-private-report-photos' };
+  const dynamoSend = mock.fn(async () => ({}));
+  const s3Send = mock.fn(async () => ({}));
+  const handler = createReportsHandler({
+    env: photoEnv,
+    dynamo: { send: dynamoSend },
+    s3: { send: s3Send }
+  });
+  const gif = await sharp({
+    create: { width: 20, height: 20, channels: 4, background: '#ffffff' }
+  }).gif().toBuffer();
+
+  for (const photo of [
+    true,
+    {},
+    { data: 'not base64!' },
+    { data: Buffer.alloc(1024 * 1024 + 1).toString('base64') },
+    { data: gif.toString('base64') },
+    { data: Buffer.from('not an image').toString('base64'), extra: true }
+  ]) {
+    assert.equal((await handler(event('POST', JSON.stringify({ ...accident, photo })))).statusCode, 400);
+  }
+  assert.equal(dynamoSend.mock.callCount(), 0);
+  assert.equal(s3Send.mock.callCount(), 0);
+});
+
+test('retrieves a private photo only for its owner or an Admin', async () => {
+  const photoEnv = { ...env, REPORT_PHOTOS_BUCKET: 'test-private-report-photos' };
+  const now = Date.now();
+  const reportId = '8864d515-3a13-4a08-aedd-516f34277da1';
+  const photoId = '7a4f6cc3-14f2-4f36-ae1d-5c29b60f6c3d';
+  const objectKey = `reports/${reportId}/${photoId}.jpg`;
+  const expiresAt = Math.floor(now / 1000) + 86400;
+  const item = {
+    ...accident,
+    reportId,
+    userId: claims.sub,
+    photo: {
+      photoId,
+      objectKey,
+      contentType: 'image/jpeg',
+      width: 320,
+      height: 180,
+      sizeBytes: 1234,
+      uploadedAt: new Date().toISOString(),
+      expiresAt
+    }
+  };
+  const dynamoSend = mock.fn(async command => {
+    assert.ok(command instanceof GetCommand);
+    return { Item: item };
+  });
+  const s3Send = mock.fn(async command => {
+    assert.ok(command instanceof HeadObjectCommand);
+    return {};
+  });
+  const presign = mock.fn(async () => 'https://private.example.test/report-photo');
+  const handler = createReportsHandler({
+    env: photoEnv,
+    dynamo: { send: dynamoSend },
+    s3: { send: s3Send },
+    presign,
+    clock: () => now
+  });
+  const photoEvent = token => ({
+    version: '2.0',
+    routeKey: 'GET /reports/{reportId}/photo',
+    requestContext: { http: { method: 'GET' }, authorizer: { jwt: { claims: token } } },
+    headers: {},
+    pathParameters: { reportId },
+    queryStringParameters: {}
+  });
+
+  const owner = await handler(photoEvent(claims));
+  assert.equal(owner.statusCode, 200);
+  assert.equal(bodyOf(owner).photo.url, 'https://private.example.test/report-photo');
+  assert.equal(bodyOf(owner).photo.objectKey, undefined);
+  assert.equal(bodyOf(owner).photo.urlExpiresIn, 300);
+
+  const admin = await handler(photoEvent({
+    ...claims,
+    sub: 'admin-user',
+    'cognito:groups': '[Admins]'
+  }));
+  assert.equal(admin.statusCode, 200);
+
+  const foreign = await handler(photoEvent({ ...claims, sub: 'other-user' }));
+  assert.equal(foreign.statusCode, 404);
+
+  item.photo.expiresAt = Math.floor(now / 1000) + 2;
+  const nearExpiry = await handler(photoEvent(claims));
+  assert.equal(nearExpiry.statusCode, 200);
+  assert.equal(bodyOf(nearExpiry).photo.urlExpiresIn, 2);
+
+  item.photo.expiresAt = Math.floor(Date.now() / 1000) - 1;
+  const expired = await handler(photoEvent(claims));
+  assert.equal(expired.statusCode, 410);
+});
+
+test('cleans up an uploaded object when DynamoDB report creation fails', async () => {
+  const png = await sharp({
+    create: { width: 100, height: 100, channels: 3, background: '#ffffff' }
+  }).png().toBuffer();
+  const photoEnv = { ...env, REPORT_PHOTOS_BUCKET: 'test-private-report-photos' };
+  const dynamoSend = mock.fn(async () => { throw new Error('private database failure'); });
+  const s3Send = mock.fn(async () => ({}));
+  const handler = createReportsHandler({
+    env: photoEnv,
+    dynamo: { send: dynamoSend },
+    s3: { send: s3Send }
+  });
+  const response = await handler(event('POST', JSON.stringify({
+    ...accident,
+    photo: { data: png.toString('base64') }
+  })));
+  assert.equal(response.statusCode, 500);
+  assert.equal(s3Send.mock.callCount(), 2);
+  assert.ok(s3Send.mock.calls[0].arguments[0] instanceof PutObjectCommand);
+  assert.ok(s3Send.mock.calls[1].arguments[0] instanceof DeleteObjectCommand);
 });

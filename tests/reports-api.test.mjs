@@ -216,6 +216,8 @@ test('requires the active access token and aborts before sending a stale request
 test('handles failed and unreadable responses without exposing raw details or retrying a submission', async () => {
   const unauthorized = await loadClient(async () => new Response('fixture-private-body', { status: 401 }));
   await assert.rejects(unauthorized.loadReportHistory(alice), /Your session was rejected/);
+  const oversized = await loadClient(async () => new Response('', { status: 413 }));
+  await assert.rejects(oversized.loadReportHistory(alice), /report or photo exceeds the size limit/);
 
   const malformed = await loadClient(async () => Response.json({ reports: [{}], nextCursor: null }));
   await assert.rejects(malformed.loadReportHistory(alice), /invalid report data/);

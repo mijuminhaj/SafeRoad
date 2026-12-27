@@ -9,7 +9,7 @@ const subjectPattern = /^[^\s\p{C}]{1,256}$/u;
 const groupNamePattern = /^[\p{L}\p{M}\p{S}\p{N}\p{P}]{1,128}$/u;
 const listFields = [
   'reportId', 'reportType', 'category', 'incidentDate', 'incidentTime', 'severity',
-  'status', 'verified', 'createdAt', 'reviewedAt'
+  'status', 'verified', 'createdAt', 'reviewedAt', 'photo'
 ];
 const detailNames = {
   '#description': 'description',
@@ -122,11 +122,27 @@ function reviewLocation(location) {
 }
 
 function adminReportView(item) {
-  return {
-    ...Object.fromEntries(listFields.map((field) => [field, item[field]])),
+  const view = {
+    ...Object.fromEntries(listFields.filter((field) => field !== 'photo').map((field) => [field, item[field]])),
     location: reviewLocation(item.location),
     description: reviewText(item.description, 2000)
   };
+  const photo = item.photo;
+  if (photo && typeof photo.photoId === 'string' &&
+    Number.isInteger(photo.width) && Number.isInteger(photo.height) &&
+    Number.isInteger(photo.sizeBytes) && typeof photo.uploadedAt === 'string' &&
+    Number.isInteger(photo.expiresAt)) {
+    view.photo = {
+      photoId: photo.photoId,
+      contentType: 'image/jpeg',
+      width: photo.width,
+      height: photo.height,
+      sizeBytes: photo.sizeBytes,
+      uploadedAt: photo.uploadedAt,
+      expiresAt: photo.expiresAt
+    };
+  }
+  return view;
 }
 
 async function listReports(event, client, tableName) {

@@ -1,5 +1,7 @@
 # SafeRoad Phase 6 profile backend
 
+For report photo attachments, private S3 storage and retrieval authorization, see [Phase 12D Report Photos](REPORT-PHOTOS.md).
+
 The Node.js Lambda implements `GET /profile` and `PUT /profile` against `SafeRoad-UserProfiles` with the AWS SDK for JavaScript v3. The frontend Profile page uses the deployed API Gateway integration to load and save preferences.
 
 ## API contract

@@ -4,19 +4,26 @@ import { ShieldCheck, ArrowLeft, MapPin, Calendar, Clock, Upload, AlertTriangle 
 import IncidentLocationPicker from '../components/IncidentLocationPicker';
 import { submitReport } from '../api/reports';
 import { categories, makeReport, severityLabels } from '../api/reportFields';
+import { compressReportPhoto } from '../photo/reportPhoto';
 import './ReportForm.css';
 
 export default function ReportForm({ accountId, reportType }) {
   const [state, setState] = useState({ phase: 'ready' });
   const [coordinates, setCoordinates] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const request = useRef(null);
   const hazard = reportType === 'HAZARD';
   const label = hazard ? 'Hazard' : 'Accident';
   const submitting = state.phase === 'submitting';
   const submitted = state.phase === 'success';
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => {
+    request.current?.abort();
+    if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+  }, [photo]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -26,6 +33,7 @@ export default function ReportForm({ accountId, reportType }) {
     let report;
     try {
       report = makeReport(reportType, new FormData(form), coordinates);
+      if (photo) report.photo = { data: photo.data };
     } catch (error) {
       setState({ phase: 'error', message: error.message });
       return;
@@ -39,6 +47,8 @@ export default function ReportForm({ accountId, reportType }) {
       if (controller.signal.aborted) return;
       form.reset();
       setCoordinates(null);
+      setPhoto(null);
+      request.current = null;
       setState({ phase: 'success', status: saved.status });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -50,6 +60,30 @@ export default function ReportForm({ accountId, reportType }) {
   function startNewReport() {
     request.current = null;
     setState({ phase: 'ready' });
+  }
+
+  async function selectPhoto(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.currentTarget.value = '';
+    setPhotoError('');
+    setPhotoBusy(true);
+    try {
+      const next = await compressReportPhoto(file);
+      if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+      setPhoto(next);
+    } catch (error) {
+      setPhoto(null);
+      setPhotoError(error.message);
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  function removePhoto() {
+    if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+    setPhoto(null);
+    setPhotoError('');
   }
 
   return (
@@ -135,8 +169,24 @@ export default function ReportForm({ accountId, reportType }) {
             </div>
 
             <div className="report-field">
-              <label htmlFor="photo"><Upload size={16} /> Photo uploads unavailable</label>
-              <input type="file" id="photo" accept="image/*" disabled />
+              <label htmlFor="photo"><Upload size={16} /> Photo (optional)</label>
+              <input type="file" id="photo" name="photo" accept="image/jpeg,image/png"
+                disabled={submitting || submitted || photoBusy} onChange={selectPhoto} />
+              <p className="report-photo-help">
+                Choose one JPEG or PNG. It is compressed to a maximum of 1 MiB and EXIF metadata is removed.
+                Avoid faces, licence plates, bystanders and private locations. Do not upload sensitive documents.
+              </p>
+              {photoBusy && <p className="report-feedback" role="status">Compressing photo…</p>}
+              {photoError && <p className="report-feedback report-error" role="alert">{photoError}</p>}
+              {photo && (
+                <div className="report-photo-preview">
+                  <img src={photo.previewUrl} alt="Selected report photo preview" />
+                  <div>
+                    <p>{Math.ceil(photo.sizeBytes / 1024)} KiB · {photo.width} × {photo.height}</p>
+                    <button type="button" className="dashboard-logout" onClick={removePhoto}>Remove photo</button>
+                  </div>
+                </div>
+              )}
             </div>
           </fieldset>
 
@@ -156,7 +206,7 @@ export default function ReportForm({ accountId, reportType }) {
           {submitted ? (
             <button type="button" className="report-submit" onClick={startNewReport}>Start Another Report</button>
           ) : (
-            <button type="submit" className="report-submit" disabled={submitting || Boolean(preview)}>
+            <button type="submit" className="report-submit" disabled={submitting || photoBusy || Boolean(preview)}>
               {submitting ? 'Submitting report…' : `Submit ${label} Report`}
             </button>
           )}

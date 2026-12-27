@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle, Clock, FileText } from 'lucide-react';
 import { loadReportHistory } from '../api/reports';
 import { severityLabels } from '../api/reportFields';
+import ReportPhoto from '../components/ReportPhoto';
 
 const pageSize = 20;
 const statusLabels = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected' };
@@ -92,6 +93,7 @@ export default function DashboardReports({ accountId }) {
                   </p>
                   <p>{report.location.label ?? `${report.location.latitude}, ${report.location.longitude}`}</p>
                   <p className="dashboard-report-description">{report.description}</p>
+                  <ReportPhoto reportId={report.reportId} accountId={accountId} metadata={report.photo} />
                 </li>
               ))}
             </ul>
