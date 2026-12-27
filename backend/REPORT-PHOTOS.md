@@ -238,19 +238,29 @@ The repository test suite uses mocks and does not contact live S3 or DynamoDB.
 
 ## Maintainer-confirmed verification
 
-The maintainer confirmed the following results and configuration changes. The non-owner invocation was simulated.
+The maintainer confirmed successful production deployments of the frontend and both Lambdas.
+
+| Component | Production result |
+| --- | --- |
+| Reports | Corrected handler `reports.handler` serves submissions, history and authenticated photo retrieval. |
+| AdminReports | Corrected handler `admin-reports.handler` requests `photo` from the status index. The Admin IAM statement `QueryModerationIndex` permits that attribute. The HTTP 500 was resolved and the pending queue returned HTTP 200 with photo metadata. |
+| Admin Dashboard | Commit `75029bc` fixed the parser to retain `photoId`, `contentType`, `width`, `height`, `sizeBytes`, `uploadedAt` and `expiresAt`. The viewer can now request a photo without an `objectKey` in the list response. |
+
+All 147 automated tests passed, including two regression tests for photo parsing. A real API 5xx alarm also triggered a confirmed [SNS email](../docs/MONITORING.md#phase-12d-production-incident).
+
+The maintainer confirmed these production checks and cleanup results.
 
 - Accident and hazard photo uploads.
 - Photo retrieval by the report owner and photo viewing by an administrator.
 - Private S3 storage. An unsigned S3 object URL returned **Access Denied**.
 - Cross-account dashboard isolation.
 - A simulated non-owner Lambda photo request returned HTTP 404.
-- The Reports Lambda handler was corrected to `reports.handler`.
 - A 30-day S3 photo lifecycle rule was configured.
+- Three controlled test reports and their associated S3 photos were removed. The existing approved report was preserved.
 
 These observations are maintainer-confirmed and were not independently repeated for this documentation update. They do not establish every live AWS property. In particular:
 
-- Actual S3 lifecycle expiration after 30 days has not been observed.
+- Actual S3 lifecycle expiration after 30 days has not been observed. Manual cleanup does not verify automatic expiration.
 - Authenticated cross-account requests against the live photo API have not been tested. The cross-account dashboard check and simulated non-owner Lambda invocation do not replace that test.
 - Local automated tests mock AWS dependencies and do not verify bucket policy, lifecycle execution, IAM behavior, API Gateway authorizers, or live account isolation.
 

@@ -19,7 +19,7 @@ The maintainer-confirmed SNS configuration is:
 
 No email address or account information is recorded in this repository.
 
-This confirmation proves that the SNS test subscription is active and that SNS can deliver a test message. It does not prove that an alarm will successfully trigger and deliver email.
+The subscription test and the production alarm delivery were verified separately.
 
 ## CloudWatch alarms
 
@@ -31,9 +31,15 @@ The following alarms were configured and manually checked with actions enabled:
 | `SafeRoad-Reports-Lambda-Errors` | Reports Lambda errors | Greater than or equal to 1 Lambda error within 5 minutes |
 | `SafeRoad-CloudFront-5xx-Alarm` | CloudFront 5xx error rate | Greater than or equal to 5% within 5 minutes |
 
-The maintainer confirmed that all three alarms showed `OK` and that alarm actions were enabled.
+During the initial configuration check, all three alarms showed `OK` and that alarm actions were enabled.
 
-Actual alarm-triggered email delivery has **not** been tested. A future verification should deliberately generate a controlled alarm condition only in an approved test environment, confirm SNS and email delivery, and then restore normal status.
+## Phase 12D production incident
+
+The maintainer confirmed that a real API Gateway 5xx event triggered `SafeRoad-API-5xx-Alarm`. CloudWatch notified `SafeRoad-Monitoring-Alerts` and the administrator received the SNS email.
+
+The Admin Reports HTTP 500 was resolved. The deployed AdminReports handler projects `photo`, and the role's `QueryModerationIndex` statement permits that attribute. The maintainer verified HTTP 200 with photo metadata for `GET /admin/reports?status=PENDING`.
+
+An HTTP 200 alone did not prove the dashboard displayed photos. Frontend commit `75029bc` restored the metadata discarded by the queue parser. Production owner and administrator viewing then passed. See the [photo verification record](../backend/REPORT-PHOTOS.md#maintainer-confirmed-verification).
 
 ## CloudWatch dashboard
 
@@ -78,7 +84,8 @@ The following items are confirmed:
 - `SafeRoad-API-5xx-Alarm` uses a threshold of at least 1 API Gateway 5xx within 5 minutes.
 - `SafeRoad-Reports-Lambda-Errors` uses a threshold of at least 1 Lambda error within 5 minutes.
 - `SafeRoad-CloudFront-5xx-Alarm` uses a threshold of at least 5% CloudFront 5xx errors within 5 minutes.
-- All three alarms showed `OK` with actions enabled.
+- All three alarms showed `OK` with actions enabled at the initial check.
+- A subsequent API 5xx alarm triggered a confirmed SNS email.
 - `SafeRoad-Monitoring-Dashboard` showed alarm status and seven graphs.
 - Six graphs had historical AWS data.
 - DynamoDB throttling displayed no data.
@@ -87,8 +94,8 @@ The following items are confirmed:
 
 The following remain unverified or require periodic review:
 
-- Alarm-triggered SNS email delivery.
-- Alarm notification while in `ALARM`, after timeout or with multiple alarms.
+- Email delivery from the Reports Lambda and CloudFront alarms.
+- Notification behavior after a timeout or with multiple simultaneous alarms.
 - Subscription behavior after email provider or AWS SNS changes.
 - Log retention, redaction and access controls.
 - Dashboard coverage for every active Lambda and API route.

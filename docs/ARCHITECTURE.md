@@ -9,7 +9,7 @@ This document describes the architecture represented by the SafeRoad source repo
 - Amazon API Gateway exposes protected HTTP APIs to AWS Lambda functions.
 - DynamoDB stores application data in `us-east-1`.
 - Amazon Location Service supplies basemaps and place search for the browser.
-- The repository documents CloudWatch log groups and Lambda logging. The maintainer has confirmed the dashboard, SNS topic and subscription, and three alarm resources. Provisioning templates are not stored locally. See [Monitoring and alarms](MONITORING.md) for the confirmed configuration and remaining alarm-delivery verification.
+- The repository documents CloudWatch log groups and Lambda logging. The maintainer has confirmed the dashboard, SNS topic and subscription, and three alarm resources. Provisioning templates are not stored locally. See [Monitoring and alarms](MONITORING.md) for the confirmed configuration and API 5xx email verification.
 - SafeRoad SOS is a simulation and manual-draft feature. It does not dispatch emergency services or send SMS/WhatsApp messages automatically.
 
 ## 1. Overall application architecture
@@ -136,7 +136,11 @@ The Reports Lambda accepts one bounded JPEG or PNG payload per accident or hazar
 
 The authenticated `GET /reports/{reportId}/photo` route verifies the access token, reads the report owner, and issues a short-lived S3 URL only to that owner or a verified `Admins` account. After checking S3, the handler checks expiry again and uses the same timestamp to sign the URL and cap its lifetime at the lesser of five minutes and the remaining retention period. The Lambda—not the browser—has S3 object permissions. The bucket is not a CloudFront origin and public access must remain blocked. A 30-day S3 lifecycle rule is configured; the application independently rejects expired metadata because lifecycle deletion is asynchronous.
 
-The maintainer confirmed successful accident and hazard photo uploads, photo retrieval, and administrator viewing; private S3 storage; an unsigned object URL returning Access Denied; cross-account dashboard isolation; a simulated non-owner Lambda request returning 404; correction of the Reports Lambda handler to `reports.handler`; and configuration of 30-day retention. These are maintainer-reported live checks, not independently repeated here. Actual lifecycle expiration and authenticated cross-account requests against the live photo API remain untested. The local suites mock AWS and do not establish those live properties. See [Report Photos](../backend/REPORT-PHOTOS.md#maintainer-confirmed-verification).
+The production Reports Lambda uses `reports.handler`. AdminReports uses `admin-reports.handler` and queries `StatusCreatedAtIndex` with a projection that includes `photo`. The AdminReports role permits this attribute in `QueryModerationIndex`. After the HTTP 500 was resolved, the list endpoint returned HTTP 200 with sanitized metadata.
+
+Commit `75029bc` fixed a separate issue in the frontend. The queue parser now retains the seven photo fields listed in the [photo guide](../backend/REPORT-PHOTOS.md#api-behavior). The shared viewer uses the report ID and the signed-in account to request a temporary URL. It needs no object key from the queue.
+
+The frontend and both Lambda deployments succeeded. The maintainer verified accident and hazard uploads, owner and administrator viewing, and private S3 access in production. Three controlled reports and their S3 photos were removed, preserving the existing approved report. All 147 automated tests passed. See [verification and limitations](../backend/REPORT-PHOTOS.md#maintainer-confirmed-verification).
 
 ### Amazon Location Service
 
@@ -306,13 +310,11 @@ flowchart TB
 - Repeated failed frontend deployments or missing production verification.
 - Unexpected operational volume or rate-limit saturation.
 
-The repository does not include alarm provisioning or notification-runbook templates. Alarm-triggered email delivery and escalation procedures remain untested and should not be assumed from dashboard or SNS test configuration.
+Alarm provisioning templates are not stored in this repository.
 
 ### SNS and administrator email
 
-Amazon SNS can receive alarm state-change notifications and deliver them to the confirmed administrator email subscription. The maintainer confirmed the topic, subscription status, and SNS test email. The email recipient and account identifiers are not recorded here, and alarm-triggered delivery remains untested.
-
-The repository does not contain an SNS, dashboard or alarm provisioning template. The maintainer-confirmed live configuration is documented in [Monitoring and alarms](MONITORING.md). Alarm-triggered email delivery has not been tested.
+The maintainer received both a test message and an SNS email triggered by a real `SafeRoad-API-5xx-Alarm` event. Delivery for the Reports Lambda and CloudFront alarms and escalation procedures remain unverified. See [Monitoring and alarms](MONITORING.md).
 
 ## Security boundaries
 
@@ -349,5 +351,5 @@ The repository does not contain an SNS, dashboard or alarm provisioning template
 | Lambda functions | Backend source and deployment runbooks | The maintainer confirmed the Reports handler was corrected to `reports.handler`; current function state requires verification |
 | Private report photos | Photo validation, owner/Admin authorization, private object keys and metadata expiry are covered by source and mocked tests | Upload, retrieval, admin viewing, private storage, unsigned URL denial, cross-account dashboard isolation, simulated non-owner 404 and 30-day lifecycle configuration were maintainer-confirmed. Actual lifecycle expiration and authenticated cross-account API requests are untested |
 | GitHub OIDC deployment role | Deployment workflow and README | Trust and least-privilege live scope require manual verification |
-| CloudWatch dashboard/alarms/SNS/email | Maintainer-confirmed configuration is documented in [Monitoring and alarms](MONITORING.md); no provisioning templates are stored | Dashboard, SNS subscription and alarm states are confirmed. Alarm-triggered email delivery remains untested |
+| CloudWatch dashboard/alarms/SNS/email | Maintainer-confirmed configuration is documented in [Monitoring and alarms](MONITORING.md); no provisioning templates are stored | Dashboard, SNS subscription and alarm states are confirmed. The API 5xx alarm triggered a confirmed SNS email |
 | Automated emergency dispatch | None; explicitly outside implementation | Not applicable |

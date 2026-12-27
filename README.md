@@ -328,7 +328,7 @@ These live results were supplied by the maintainer. Actual TTL deletion, direct 
 
 ## GitHub Actions and frontend deployment
 
-The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (145 tests total: 48 frontend, 21 API integration and 76 backend), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
+The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (147 tests total: 48 frontend, 23 API integration and 76 backend), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
 
 The `Deploy frontend` workflow runs on pushes to `main` and can also be dispatched manually from `main`. It has no pull-request trigger and serializes production deployments. Before enabling it, add these six repository Actions variables:
 
@@ -364,7 +364,7 @@ The Phase 12C frontend includes a responsive catch-all 404 page with the existin
 
 The Phase 12C release passed 140 automated tests, lint, and the production build. The current Phase 12D verification is recorded below.
 
-The maintainer also confirmed the Phase 12C monitoring configuration in `us-east-1`, including the SNS topic and subscription, three CloudWatch alarms, and the monitoring dashboard. Alarm state and historical dashboard metrics passed manual checks. Actual alarm-triggered email delivery has not been tested. See [Monitoring and alarms](docs/MONITORING.md).
+The maintainer also confirmed the Phase 12C monitoring configuration in `us-east-1`, including the SNS topic and subscription, three CloudWatch alarms, and the monitoring dashboard. Alarm state and historical dashboard metrics passed manual checks. During Phase 12D, a real API Gateway 5xx alarm triggered an SNS email that the maintainer received. See [Monitoring and alarms](docs/MONITORING.md).
 
 ## Phase 12D · Private report photo uploads
 
@@ -374,13 +374,18 @@ When uploading, avoid faces, licence plates, bystanders, residential details and
 
 ### Maintainer-confirmed results and remaining live checks
 
-The maintainer reported that accident and hazard photo uploads, owner retrieval and administrator photo viewing succeeded. Private S3 storage was verified, and an unsigned S3 object URL returned **Access Denied**. Cross-account dashboard isolation passed, and a simulated non-owner invocation of the Lambda photo route returned **404**. The Reports Lambda handler was corrected to `reports.handler`, and a 30-day photo lifecycle rule was configured. These live results were confirmed by the maintainer and were not independently repeated for this release.
+The production [frontend deployment](https://github.com/mijuminhaj/SafeRoad/actions/runs/52156119404) succeeded. The maintainer confirmed both Lambda deployments and the following production results.
+
+- **Reports and moderation.** The corrected handlers are `reports.handler` and `admin-reports.handler`. The AdminReports role now permits the `photo` attribute in `QueryModerationIndex`. The Admin Reports HTTP 500 was resolved, and the pending queue returned HTTP 200 with photo metadata.
+- **Dashboard.** Commit `75029bc` fixed the frontend parser that discarded sanitized metadata. Accident and hazard uploads succeeded, and both owners and administrators viewed photos in production.
+- **Access and retention.** Private S3 storage was verified. An unsigned object URL returned **Access Denied**. Dashboard isolation passed across accounts, and a simulated non-owner Lambda request returned HTTP 404. The 30-day lifecycle rule is configured.
+- **Cleanup.** The maintainer removed three controlled test reports and their associated S3 photos. The existing approved report was preserved.
 
 Actual S3 lifecycle expiration has not been observed, and authenticated cross-account requests against the live photo API have not been tested. The mocked Lambda test for a non-owner is not a live API Gateway/account-isolation test. See the [photo guide's verification record](backend/REPORT-PHOTOS.md#maintainer-confirmed-verification) for the distinction between confirmed and untested checks.
 
 ### Current automated verification
 
-All 145 automated tests passed: 48 frontend, 21 mocked API integration, and 76 backend tests. Lint and the production build passed, and both npm dependency audits reported zero vulnerabilities. The production build still reports the existing large MapLibre chunk warning. Secret-scan and `git diff --check` results are reported with the release outcome.
+All 147 automated tests passed (48 frontend, 23 mocked API integration and 76 backend). Lint and the production build passed, and both npm dependency audits reported zero vulnerabilities. The production build still reports the existing large MapLibre chunk warning. The release passed pattern-based secret scans and `git diff --check`.
 
 ## Check and build
 
