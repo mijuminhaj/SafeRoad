@@ -51,7 +51,7 @@ The response is `200 OK` with `{ "reports": [...], "nextCursor": "..." }`. Repor
 
 Require the access token. The report owner or a verified `Admins` account may retrieve photo metadata and a presigned S3 view URL.
 
-The URL is valid for five minutes. It points to a private JPEG object and does not expose the S3 object key to the response. Photo metadata and URLs are not included in public map responses.
+The signed URL contains the private JPEG object key and is valid for up to five minutes, capped by metadata expiry. Keep the URL confidential. Photo metadata and URLs are not included in public map responses.
 
 `410 Gone` is returned after the 30-day metadata expiry. Missing, foreign and expired photo records return no object key or image bytes.
 

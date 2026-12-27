@@ -370,9 +370,9 @@ The maintainer also confirmed the Phase 12C monitoring configuration in `us-east
 
 Accident and hazard reports support one optional JPEG or PNG photo. The browser previews and compresses it to at most 1 MiB; the Reports Lambda decodes and re-encodes it as JPEG to remove EXIF metadata. Processed images are stored in a private S3 bucket. DynamoDB stores bounded metadata, and the authenticated photo endpoint returns a short-lived view URL only to the report owner or a verified Admin. Public map responses omit photo metadata and object keys. See the [photo deployment guide](backend/REPORT-PHOTOS.md) and [architecture](docs/ARCHITECTURE.md).
 
-When uploading, avoid faces, licence plates, bystanders, residential details and sensitive documents. Review the preview before submission. Photos are retained for up to 30 days; metadata expiration is enforced by the API, independently of asynchronous S3 lifecycle deletion.
+When uploading, avoid faces, licence plates, bystanders, residential details and sensitive documents. Review the preview before submission. The API stops issuing links after 30 days. S3 deletes objects asynchronously, so physical deletion can occur later. Anyone with a signed link can view the photo while the link is valid (up to five minutes). Keep links out of messages, screenshots and logs.
 
-### Maintainer-confirmed live checks
+### Maintainer-confirmed results and remaining live checks
 
 The maintainer reported that accident and hazard photo uploads, owner retrieval and administrator photo viewing succeeded. Private S3 storage was verified, and an unsigned S3 object URL returned **Access Denied**. Cross-account dashboard isolation passed, and a simulated non-owner invocation of the Lambda photo route returned **404**. The Reports Lambda handler was corrected to `reports.handler`, and a 30-day photo lifecycle rule was configured. These live results were confirmed by the maintainer and were not independently repeated for this release.
 

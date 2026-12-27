@@ -400,13 +400,14 @@ test('retrieves a private photo only for its owner or an Admin', async () => {
     assert.ok(command instanceof HeadObjectCommand);
     return {};
   });
+  let elapsed = 0;
   const presign = mock.fn(async () => 'https://private.example.test/report-photo');
   const handler = createReportsHandler({
     env: photoEnv,
     dynamo: { send: dynamoSend },
     s3: { send: s3Send },
     presign,
-    clock: () => now
+    clock: () => now + elapsed
   });
   const photoEvent = token => ({
     version: '2.0',
@@ -432,11 +433,23 @@ test('retrieves a private photo only for its owner or an Admin', async () => {
 
   const foreign = await handler(photoEvent({ ...claims, sub: 'other-user' }));
   assert.equal(foreign.statusCode, 404);
+  const malformed = await handler(photoEvent({
+    ...claims, sub: 'other-user', 'cognito:groups': ['Admins', null]
+  }));
+  assert.equal(malformed.statusCode, 404);
 
   item.photo.expiresAt = Math.floor(now / 1000) + 2;
   const nearExpiry = await handler(photoEvent(claims));
   assert.equal(nearExpiry.statusCode, 200);
   assert.equal(bodyOf(nearExpiry).photo.urlExpiresIn, 2);
+  assert.deepEqual(presign.mock.calls.at(-1).arguments[2], {
+    expiresIn: 2, signingDate: new Date(now)
+  });
+
+  const signed = presign.mock.callCount();
+  s3Send.mock.mockImplementationOnce(async () => { elapsed = 2000; });
+  assert.equal((await handler(photoEvent(claims))).statusCode, 410);
+  assert.equal(presign.mock.callCount(), signed);
 
   item.photo.expiresAt = Math.floor(Date.now() / 1000) - 1;
   const expired = await handler(photoEvent(claims));

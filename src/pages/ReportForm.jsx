@@ -27,7 +27,7 @@ export default function ReportForm({ accountId, reportType }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (request.current || preview) return;
+    if (request.current || preview || photoBusy) return;
     const form = event.currentTarget;
 
     let report;
@@ -183,7 +183,7 @@ export default function ReportForm({ accountId, reportType }) {
                   <img src={photo.previewUrl} alt="Selected report photo preview" />
                   <div>
                     <p>{Math.ceil(photo.sizeBytes / 1024)} KiB · {photo.width} × {photo.height}</p>
-                    <button type="button" className="dashboard-logout" onClick={removePhoto}>Remove photo</button>
+                    <button type="button" className="dashboard-logout" disabled={photoBusy} onClick={removePhoto}>Remove photo</button>
                   </div>
                 </div>
               )}

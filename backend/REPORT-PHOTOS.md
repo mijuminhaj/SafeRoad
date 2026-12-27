@@ -21,7 +21,7 @@ An optional photo is a bounded object:
 Constraints:
 
 - Input JPEG or PNG only.
-- Input file must be no larger than 1 MiB.
+- The browser accepts files up to 15 MiB and compresses them locally. The decoded API input must be at most 1 MiB.
 - API payload must be no larger than 2 MiB.
 - The server decodes and re-encodes the image.
 - Maximum input dimensions are 4096 by 4096 and 40 megapixels.
@@ -50,7 +50,7 @@ Text-only requests remain compatible with the existing 16 KiB JSON limit.
 }
 ```
 
-The object key is never returned to the browser. Retrieval is allowed only for:
+The API omits a separate `objectKey` field. The signed URL contains the key and acts as a temporary bearer credential. Do not log URLs or request bodies. Only these accounts can request a link:
 
 - The Cognito subject that owns the report.
 - A verified account with the exact `Admins` Cognito group.
@@ -217,7 +217,7 @@ Use the actual stage name, including `$default` where applicable.
 
 Keep function URLs disabled and direct invocation restricted.
 
-## Verification and cleanup
+## Verification checklist for future deployments
 
 Verify:
 
@@ -230,7 +230,7 @@ Verify:
 - A different regular account receives HTTP 404.
 - An Admin receives a short-lived view URL.
 - Expired metadata returns HTTP 410.
-- DynamoDB write failure removes the uploaded S3 object.
+- On DynamoDB write failure, the handler attempts to delete the uploaded object. If cleanup fails, the lifecycle rule provides a fallback.
 - S3 lifecycle expires objects after 30 days.
 - Public bucket access is denied.
 
@@ -238,7 +238,7 @@ The repository test suite uses mocks and does not contact live S3 or DynamoDB.
 
 ## Maintainer-confirmed verification
 
-The maintainer reported these live checks as successful:
+The maintainer confirmed the following results and configuration changes. The non-owner invocation was simulated.
 
 - Accident and hazard photo uploads.
 - Photo retrieval by the report owner and photo viewing by an administrator.

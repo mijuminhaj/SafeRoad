@@ -396,10 +396,12 @@ function isAdminGroup(groups) {
   if (typeof groups === 'string' && groups.startsWith('[') && groups.endsWith(']')) {
     groups = groups.slice(1, -1).split(' ');
   }
-  return Array.isArray(groups) && groups.includes('Admins');
+  return Array.isArray(groups) && groups.every(group =>
+    typeof group === 'string' && /^[\p{L}\p{M}\p{S}\p{N}\p{P}]{1,128}$/u.test(group)
+  ) && groups.includes('Admins');
 }
 
-async function retrieveReportPhoto(event, client, tableName, s3, photoBucket, presign, now, issuer, clientId) {
+async function retrieveReportPhoto(event, client, tableName, s3, photoBucket, presign, clock, issuer, clientId) {
   if (!photoBucket || !s3 || !presign) throw new RequestError(500, 'Photo retrieval is unavailable.');
   if (Object.keys(event.queryStringParameters ?? {}).length > 0 || event.body) {
     throw new RequestError(400, 'Photo retrieval does not accept query parameters or a body.');
@@ -426,7 +428,7 @@ async function retrieveReportPhoto(event, client, tableName, s3, photoBucket, pr
     Item.photo.objectKey !== `reports/${reportId}/${photo.photoId}.jpg`) {
     throw new RequestError(404, 'Photo unavailable.');
   }
-  if (!Number.isInteger(Item.photo.expiresAt) || Item.photo.expiresAt <= Math.floor(now / 1000)) {
+  if (!Number.isInteger(Item.photo.expiresAt) || Item.photo.expiresAt <= Math.floor(clock() / 1000)) {
     throw new RequestError(410, 'Photo has expired.');
   }
 
@@ -438,14 +440,16 @@ async function retrieveReportPhoto(event, client, tableName, s3, photoBucket, pr
   } catch {
     throw new RequestError(404, 'Photo unavailable.');
   }
-  const urlExpiresIn = Math.min(photoViewSeconds, Item.photo.expiresAt - Math.floor(now / 1000));
+  const signingDate = new Date(clock());
+  const urlExpiresIn = Math.min(photoViewSeconds, photo.expiresAt - Math.floor(signingDate.getTime() / 1000));
+  if (urlExpiresIn <= 0) throw new RequestError(410, 'Photo has expired.');
   const url = await presign(s3, new GetObjectCommand({
     Bucket: photoBucket,
     Key: Item.photo.objectKey,
     ResponseContentType: 'image/jpeg',
     ResponseContentDisposition: 'inline',
     ResponseCacheControl: 'private, no-store'
-  }), { expiresIn: urlExpiresIn });
+  }), { expiresIn: urlExpiresIn, signingDate });
   return json(200, { photo: { ...photo, url, urlExpiresIn } });
 }
 
@@ -485,7 +489,7 @@ export function createReportsHandler({
       if (event.routeKey === 'GET /reports/{reportId}/photo' && method === 'GET') {
         return await retrieveReportPhoto(
           event, client, tableName, photoClient, photoBucket, presign,
-          clock(), issuer, clientId
+          clock, issuer, clientId
         );
       }
       return json(404, { message: 'Route not found.' });
