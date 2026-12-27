@@ -20,6 +20,7 @@ import AnalyticsDashboard from './pages/AnalyticsDashboard';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import VerifyEmail from './pages/VerifyEmail';
+import NotFound from './pages/NotFound';
 import { RequireAdmin, RequireAuth, SignedOutOnly } from './auth/AuthRoutes';
 import { useEffect } from 'react';
 function Home() {
@@ -84,6 +85,7 @@ function App() {
             <Route path="/admin" element={<AdminDashboard />} />
           </Route>
         </Route>
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

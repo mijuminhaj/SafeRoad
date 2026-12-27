@@ -1,6 +1,48 @@
 # SafeRoad
 
-SafeRoad is a React and Vite road-safety frontend with Amazon Cognito authentication. The report forms, Live Map, dashboard history, admin moderation, saved notifications and Profile page use authenticated AWS API requests. Analytics uses authenticated aggregates from GET /analytics. Emergency SOS supports local practice, optional private simulation history and user-confirmed SMS and WhatsApp drafts. It cannot send messages, make calls or dispatch assistance.
+SafeRoad is a cloud-based road-safety platform for reporting road incidents, reviewing hazards, viewing approved incident information, saving notification history and practicing emergency-SOS workflows. The React frontend uses Amazon Cognito for authentication and Amazon API Gateway and AWS Lambda for protected application APIs. Amazon DynamoDB stores account, report, notification and SOS-simulation data. Amazon Location Service provides maps and place search.
+
+## Implemented features
+
+- User registration, email verification, sign-in, password recovery and session restoration through Amazon Cognito.
+- Accident and hazard reporting with incident location, date, time, category, description and hazard severity.
+- Owner-only report history and administrator approval or rejection workflows.
+- Live incident map and text search powered by Amazon Location and MapLibre GL JS.
+- Account-scoped nearby-alert preferences and in-browser GPS monitoring.
+- Saved notification history, read status and deletion.
+- Safety analytics and previous-completed-month accident hotspot summaries.
+- Private SOS practice history with account limits and expiry.
+- Manual SMS and WhatsApp draft preparation for a configured emergency contact.
+- A responsive SafeRoad Page Not Found screen for unknown routes.
+
+SafeRoad does not automatically dispatch emergency services, send SMS or WhatsApp messages, make calls or provide guaranteed real-time traffic or emergency monitoring.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React, Vite, React Router, MapLibre GL JS |
+| Authentication | Amazon Cognito, AWS Amplify Auth |
+| APIs | Amazon API Gateway HTTP API, Cognito JWT authorizer |
+| Backend | AWS Lambda with Node.js 22 |
+| Data | Amazon DynamoDB |
+| Maps and search | Amazon Location Service |
+| Delivery | Amazon CloudFront and private Amazon S3 |
+| CI/CD | GitHub Actions, GitHub OIDC and AWS IAM |
+| Operations | Amazon CloudWatch and Amazon SNS |
+
+## Documentation
+
+- [System architecture](docs/ARCHITECTURE.md) - application, CI/CD and monitoring Mermaid diagrams.
+- [Monitoring and alarms](docs/MONITORING.md) - dashboard, SNS, alarm thresholds and manual verification status.
+- [DynamoDB infrastructure](docs/DYNAMODB.md) - deployed development tables, keys, indexes and TTL.
+- [Backend overview](backend/README.md) - profile and reporting backend setup.
+- [Reports API](backend/REPORTS.md)
+- [Admin Reports API](backend/ADMIN-REPORTS.md)
+- [Map Reports API](backend/MAP-REPORTS.md)
+- [Notifications API](backend/NOTIFICATIONS.md)
+- [SOS simulation](backend/SOS.md)
+- [Analytics API](backend/ANALYTICS.md)
 
 ## Run locally
 
@@ -19,6 +61,8 @@ Open [http://localhost:5173/](http://localhost:5173/) or the URL printed by Vite
 The custom SafeRoad forms use Amplify Auth with Cognito password SRP. They support registration, email verification and code resend, sign-in, temporary-password replacement, sign-out, and password recovery. Amplify restores and refreshes sessions. The dashboard and Profile use the name and email from the Cognito ID token. The homepage shows Dashboard and Logout while signed in.
 
 The landing page and account forms are public. Sign-in is required for `/dashboard`, `/report-accident`, `/report-hazard`, `/live-map`, `/emergency-sos`, `/analytics`, `/profile`, `/notifications`, and `/admin`. The app keeps the original private route when sending a visitor to login.
+
+Unknown paths render the responsive SafeRoad 404 Page Not Found component with a Return to Home action. The catch-all route is placed after public and protected routes, so authentication and administrator restrictions remain unchanged.
 
 ## Cognito setup
 
@@ -281,7 +325,7 @@ These live results were supplied by the maintainer. Actual TTL deletion, direct 
 
 ## GitHub Actions and frontend deployment
 
-The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (138 tests total), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
+The `CI` workflow runs on pushes to `main` and pull requests. It installs the frontend and backend dependencies with their committed npm lockfiles, runs the frontend, API integration, and backend test suites (140 tests total: 47 frontend, 21 API integration and 72 backend), runs lint, and builds the frontend. It does not use repository secrets or AWS credentials, including for pull requests.
 
 The `Deploy frontend` workflow runs on pushes to `main` and can also be dispatched manually from `main`. It has no pull-request trigger and serializes production deployments. Before enabling it, add these six repository Actions variables:
 
@@ -310,6 +354,20 @@ The deployment assumes the repository's branch-bound GitHub OIDC trust for `arn:
 ### Rollback
 
 Identify the last known-good frontend revision and revert the faulty frontend change on `main` through the normal review process. Once the revert is on `main` and its checks pass, manually dispatch **Deploy frontend** from `main` again. This rebuilds the restored source, republishes it and invalidates CloudFront. If a GitHub Actions secret was the cause, correct it before dispatching. Previously uploaded S3 assets are preserved, and the deployment never uses `aws s3 sync --delete`.
+
+## Phase 12C verification
+
+The Phase 12C frontend includes a responsive catch-all 404 page with the existing dark navy and teal SafeRoad design and a Return to Home link. Automated routing tests confirm that valid public, authenticated and administrator routes remain intact.
+
+Current automated verification covers 140 passing tests:
+
+- 47 frontend tests, including the 404 and catch-all routing checks.
+- 21 API integration tests.
+- 72 backend tests.
+- Frontend lint passes.
+- The production Vite build passes.
+
+The maintainer also confirmed the Phase 12C monitoring configuration in `us-east-1`, including the SNS topic and subscription, three CloudWatch alarms, and the monitoring dashboard. Alarm state and historical dashboard metrics passed manual checks. Actual alarm-triggered email delivery has not been tested. See [Monitoring and alarms](docs/MONITORING.md).
 
 ## Check and build
 
@@ -342,7 +400,7 @@ See the [Phase 11 API, limits, privacy, packaging and deployment runbook](backen
 
 **Live AWS checks confirmed by the maintainer.** The accident and road hazard tests passed. Analytics excluded pending reports and counted the approved test submissions. The maintainer deleted both test records after testing.
 
-**Local coverage.** All 138 automated tests passed, along with lint and the production build. Mocked hotspot tests covered the fixed reporting period, minimum report and contributor thresholds, count bands and suppression of incomplete results. The two live test records could not establish a qualifying hotspot. Live hotspot publication and map rendering remain unverified.
+**Local coverage.** All 140 automated tests passed, along with lint and the production build. Mocked hotspot tests covered the fixed reporting period, minimum report and contributor thresholds, count bands and suppression of incomplete results. The two live test records could not establish a qualifying hotspot. Live hotspot publication and map rendering remain unverified.
 
 ## Planned behavior
 
