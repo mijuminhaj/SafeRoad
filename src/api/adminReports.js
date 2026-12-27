@@ -94,10 +94,21 @@ async function requestJson(options) {
   }
 }
 
+function readPhotoMetadata(photo) {
+  if (!photo || typeof photo !== 'object' || Array.isArray(photo)) return;
+  const { photoId, contentType, width, height, sizeBytes, uploadedAt, expiresAt } = photo;
+  if (typeof photoId !== 'string' || !photoId || contentType !== 'image/jpeg' ||
+    !Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0 ||
+    !Number.isInteger(sizeBytes) || sizeBytes <= 0 || typeof uploadedAt !== 'string' ||
+    !Number.isFinite(Date.parse(uploadedAt)) || !Number.isSafeInteger(expiresAt) || expiresAt <= 0) return;
+  return { photoId, contentType, width, height, sizeBytes, uploadedAt, expiresAt };
+}
+
 function readListReport(report, status) {
   if (typeof report?.reportId !== 'string' || !reportIdPattern.test(report.reportId) || report.status !== status) {
     throw new Error(invalidList);
   }
+  const photo = readPhotoMetadata(report.photo);
   const details = listFields.filter((field) => typeof report[field] === 'string');
   const { label, latitude, longitude } = report.location ?? {};
   const coordinates = Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
@@ -109,6 +120,7 @@ function readListReport(report, status) {
   return {
     reportId: report.reportId,
     status: report.status,
+    ...(photo && { photo }),
     ...Object.fromEntries(details.map((field) => [field, report[field]])),
     ...(Object.keys(location).length > 0 && { location }),
     ...(typeof report.verified === 'boolean' && { verified: report.verified })

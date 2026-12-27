@@ -144,6 +144,37 @@ function mockAdminApi(records = []) {
   };
 }
 
+const photoMetadata = {
+  photoId: '7a4f6cc3-14f2-4f36-ae1d-5c29b60f6c3d', contentType: 'image/jpeg',
+  width: 640, height: 480, sizeBytes: 12345, uploadedAt: '2026-12-01T13:12:11.123Z', expiresAt: 1798722731
+};
+
+test('preserves sanitized photo metadata from the real handler in the dashboard queue', async () => {
+  const api = mockAdminApi([
+    { ...fixtureReport('with-photo'), photo: { ...photoMetadata, objectKey: 'private/path.jpg' } },
+    fixtureReport('without-photo')
+  ]);
+  const client = await loadClient(api.fetch);
+  const { queues } = client.summarizeAdminReports(await client.loadAdminReports(admin));
+  const [withPhoto, withoutPhoto] = queues.PENDING;
+  assert.deepEqual({ ...withPhoto.photo }, photoMetadata);
+  assert.equal(Object.hasOwn(withoutPhoto, 'photo'), false);
+});
+
+test('keeps only safe photo fields and tolerates malformed metadata without losing the report', async () => {
+  const client = await loadClient(async url => Response.json({
+    reports: url.searchParams.get('status') === 'PENDING' ? [
+      { ...fixtureReport('extra'), photo: { ...photoMetadata, objectKey: 'private', url: 'untrusted' } },
+      { ...fixtureReport('invalid'), photo: { ...photoMetadata, width: -1 } }
+    ] : [],
+    nextCursor: null
+  }));
+  const [extra, invalid] = await client.loadAdminReports(admin);
+  assert.deepEqual({ ...extra.photo }, photoMetadata);
+  assert.equal(invalid.reportId, 'invalid');
+  assert.equal(Object.hasOwn(invalid, 'photo'), false);
+});
+
 test('loads each status through the real handler and counts beyond the first API page', async () => {
   const api = mockAdminApi([
     ...Array.from({ length: 21 }, (_, index) => fixtureReport('pending-' + index)),
