@@ -5,7 +5,7 @@ import './Hero.css';
 import {
   ShieldCheck,
   MapPin,
-  AlertTriangle,
+
   ArrowRight,
   Activity
 } from 'lucide-react';
@@ -62,17 +62,7 @@ function Hero() {
             <p>Smart road safety at a glance</p>
           </div>
 
-          <div className="floating-alert">
-            <div className="alert-icon">
-              <AlertTriangle size={22} />
-            </div>
 
-            <div>
-              <strong>Sample Road Alert</strong>
-              <p>Accident reported nearby</p>
-              <span>Demo notification</span>
-            </div>
-          </div>
         </div>
 
       </div>
